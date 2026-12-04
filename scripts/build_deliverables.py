@@ -324,14 +324,20 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         "Our 25-case validation suite isolates each pattern individually and asserts identical outcomes across both engines.",
         s_body
     ))
+    r50k = bench_rows[-1]
+    pf_50k_tot = float(r50k["postfix_avg_total_us"])
+    ts_50k_tot = float(r50k["twostack_avg_total_us"])
+    pf_50k_alg = float(r50k["postfix_avg_algo_us"])
+    ts_50k_alg = float(r50k["twostack_avg_algo_us"])
+
     story.append(Paragraph(
-        "<b>(c) Most Appropriate Approach &amp; Trade-Offs:</b> "
-        "For direct single-shot expression evaluation, <b>Dijkstra's Two-Stack Direct Evaluator (Approach 2)</b> is the "
-        "most appropriate choice. While both algorithms achieve identical O(n) execution time (~871 us at N = 50,000), "
-        "Approach 2 eliminates intermediate vector allocation, keeps active stack footprints inside L1 cache, and uses "
-        "<b>1,283x fewer auxiliary elements</b> (30.8 vs. 39,500.1 elements; 121 B vs. 1.26 MB at N = 50,000). Its "
-        "primary trade-off is that it does not retain a compiled postfix IR; therefore, if the same expression were "
-        "re-evaluated repeatedly with bound variables, Approach 1 would amortize its Phase 1 conversion cost.",
+        f"<b>(c) Most Appropriate Approach &amp; Trade-Offs:</b> "
+        f"For direct single-shot expression evaluation, <b>Dijkstra's Two-Stack Direct Evaluator (Approach 2)</b> is the "
+        f"most appropriate choice. While both algorithms achieve identical O(n) execution time ({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), "
+        f"Approach 2 eliminates intermediate vector allocation, keeps active stack footprints inside L1 cache, and uses "
+        f"<b>1,283x fewer auxiliary elements</b> (30.8 vs. 39,500.1 elements; 121.1 B vs. 1.26 MB at N = 50,000). Its "
+        f"primary trade-off is that it does not retain a compiled postfix IR; therefore, if the same expression were "
+        f"re-evaluated repeatedly with bound variables, Approach 1 would amortize its Phase 1 conversion cost.",
         s_body
     ))
 
@@ -434,9 +440,9 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
 
     story.append(Paragraph("6.1 Observed Trends &amp; Limitations", s_h2))
     story.append(Paragraph(
-        "<b>Linear Time Parity:</b> As shown in Figure 1, both evaluators scale linearly at ~0.017 us/token end-to-end "
-        "(~872 us at N = 50,000), with lexical tokenization accounting for ~48% of total latency and core stack evaluation "
-        "taking ~448-449 us. Approach 2 matches or slightly outperforms Approach 1 by avoiding the second pass.",
+        f"<b>Linear Time Parity:</b> As shown in Figure 1, both evaluators scale linearly at ~0.017 us/token end-to-end "
+        f"({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), with lexical tokenization accounting for ~49% of total latency and core stack evaluation "
+        f"taking {pf_50k_alg:.2f} vs. {ts_50k_alg:.2f} us. Approach 2 matches or slightly outperforms Approach 1 by avoiding the second pass.",
         s_body
     ))
     story.append(Paragraph(
@@ -455,13 +461,13 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     # --- SECTION 7 ---
     story.append(Paragraph("7. Conclusion &amp; Final Recommendation", s_h1))
     story.append(Paragraph(
-        "This algorithmic investigation validates both Shunting Yard Infix-to-Postfix and Dijkstra's Two-Stack Direct "
-        "Evaluation across 25 rigorous edge-case tests and 300 scalability benchmark runs up to 50,000 tokens. Both "
-        "implementations achieve 100% correctness parity and Theta(n) throughput (~871 us at 50k tokens). However, "
-        "<b>Dijkstra's Two-Stack Direct Evaluator is recommended</b> as the primary production engine for single-pass "
-        "expression calculators due to its single-pass simplicity, immediate error reporting, and O(depth) auxiliary "
-        "memory footprint (30.8 elements vs. 39,500.1 at N = 50,000). Approach 1 remains valuable strictly when an "
-        "explicit postfix intermediate representation must be cached for repeated parametric re-evaluation.",
+        f"This algorithmic investigation validates both Shunting Yard Infix-to-Postfix and Dijkstra's Two-Stack Direct "
+        f"Evaluation across 25 rigorous edge-case tests and 300 scalability benchmark runs up to 50,000 tokens. Both "
+        f"implementations achieve 100% correctness parity and Theta(n) throughput ({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at 50k tokens). However, "
+        f"<b>Dijkstra's Two-Stack Direct Evaluator is recommended</b> as the primary production engine for single-pass "
+        f"expression calculators due to its single-pass simplicity, immediate error reporting, and O(depth) auxiliary "
+        f"memory footprint (30.8 elements vs. 39,500.1 at N = 50,000). Approach 1 remains valuable strictly when an "
+        f"explicit postfix intermediate representation must be cached for repeated parametric re-evaluation.",
         s_body
     ))
     story.append(Paragraph("7.1 Engineering Decision Matrix", s_h2))
@@ -807,11 +813,13 @@ def build_pptx_presentation(base_dir, bench_rows):
         font_size=12
     )
 
+    pf_50k_tot = float(bench_rows[-1]["postfix_avg_total_us"])
+    ts_50k_tot = float(bench_rows[-1]["twostack_avg_total_us"])
     add_card(
         s4, Inches(6.833), Inches(1.22), Inches(6.0), Inches(3.25),
         "Conclusion & Final Recommendation",
         [
-            "Both algorithms achieve 25/25 validation pass rate and Theta(n) time (~871 us at N = 50,000).",
+            f"Both algorithms achieve 25/25 validation pass rate and Theta(n) time ({pf_50k_tot:.1f} vs {ts_50k_tot:.1f} us at N = 50,000).",
             "Recommended Winner: Dijkstra's Two-Stack Direct Evaluator for single-shot calculator workloads.",
             "Rationale: Identical O(n) throughput, single-pass simplicity, L1 cache locality, and O(depth) memory.",
             "Use Approach 1 only when expressions are compiled once into RPN and re-evaluated across many bindings.",

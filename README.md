@@ -94,12 +94,12 @@ Measured across **50 iterations per input size** (`N = 100` to `50,000` tokens, 
 
 | Tokens (`N`) | PF Total (`us`) | TS Total (`us`) | PF Algo (`us`) | TS Algo (`us`) | PF Peak Aux (Elems) | TS Peak Aux (Elems) | PF Bytes | TS Bytes |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 5.54 | 5.29 | 2.47 | 2.35 | 86.5 | 15.3 | 2,628.5 | 59.7 |
-| 500 | 25.03 | 26.46 | 11.80 | 12.94 | 405.0 | 22.1 | 12,769.6 | 84.2 |
-| 1,000 | 43.26 | 43.59 | 21.44 | 21.15 | 798.0 | 24.2 | 25,311.2 | 92.6 |
-| 5,000 | 154.01 | 152.66 | 78.32 | 76.69 | 3,958.9 | 28.3 | 126,409.9 | 110.2 |
-| 10,000 | 198.04 | 197.07 | 100.77 | 99.44 | 7,914.1 | 28.8 | 252,972.5 | 112.2 |
-| 50,000 | 872.27 | 870.85 | 449.29 | 447.58 | 39,500.1 | 30.8 | 1,263,701.4 | 121.1 |
+| 100 | 5.71 | 5.63 | 2.47 | 2.51 | 86.5 | 15.3 | 2,628.5 | 59.7 |
+| 500 | 21.94 | 22.00 | 10.45 | 10.45 | 405.0 | 22.1 | 12,769.6 | 84.2 |
+| 1,000 | 44.49 | 43.80 | 22.37 | 22.29 | 798.0 | 24.2 | 25,311.2 | 92.6 |
+| 5,000 | 147.85 | 147.38 | 75.13 | 74.87 | 3,958.9 | 28.3 | 126,409.9 | 110.2 |
+| 10,000 | 195.82 | 194.53 | 99.97 | 98.86 | 7,914.1 | 28.8 | 252,972.5 | 112.2 |
+| 50,000 | 870.82 | 867.51 | 448.29 | 444.28 | 39,500.1 | 30.8 | 1,263,701.4 | 121.1 |
 
 ### Runtime Scalability
 ![Runtime Comparison](visuals/runtime_comparison.png)
@@ -108,7 +108,7 @@ Measured across **50 iterations per input size** (`N = 100` to `50,000` tokens, 
 ![Memory Comparison](visuals/memory_comparison.png)
 
 ### Key Conclusion
-- Both algorithms execute in **$\Theta(n)$ linear time** (~871–872 us end-to-end at `N = 50,000` tokens).
+- Both algorithms execute in **$\Theta(n)$ linear time** (~867.5–870.8 us end-to-end at `N = 50,000` tokens).
 - **Dijkstra's Two-Stack Direct Evaluator (Approach 2)** is recommended for single-pass expression evaluation because its eager reduction keeps peak auxiliary memory bounded by nesting depth (**30.8 elements / 121.1 B** vs. **39,500.1 elements / 1.26 MB** for Approach 1 at `N = 50,000` — a **1,283× element reduction**).
 
 ---
