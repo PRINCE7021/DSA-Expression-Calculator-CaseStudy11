@@ -151,6 +151,7 @@ DSA-Expression-Calculator-CaseStudy11/
 ├── docs/
 │   ├── Algorithm_Design_Document.md                      # Formal problem spec, pseudocode, invariants & proofs
 │   ├── Analytical_Report_Prince_Singh_150096725168.pdf   # 5-page strict monochrome academic report
+│   ├── DSA_Complete_Notes.md                             # Comprehensive Basic-to-Advanced C++11 DSA master guide
 │   └── Presentation_Prince_Singh_150096725168.pptx       # 4-slide academic viva deck with live links
 ├── .gitignore
 └── README.md
@@ -261,6 +262,8 @@ python3 scripts/build_deliverables.py
 
 ## 8. Project Deliverables & Documentation Links
 
+- **Master C++11 DSA Study Guide (11 Modules — Foundations to DP & Graphs):**  
+  [Complete DSA Notes (Basic to Advanced)](docs/DSA_Complete_Notes.md)
 - **Algorithm Design Document (Pseudocode, Invariants & Complexity Proofs):**  
   [Algorithm Design Document](docs/Algorithm_Design_Document.md)
 - **Final Analytical Report (5 Pages, Strict Monochrome Black-and-White PDF):**  
