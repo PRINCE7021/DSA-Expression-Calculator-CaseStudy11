@@ -194,39 +194,39 @@ All experiments below were compiled with `g++ -std=c++11 -O2 -Wall -Wextra` and 
 | 11 | Boundary Wrapped Num | `((( 7.5 )))` | `7.5` | `7.5` | `7.5` | **PASS** |
 | 12 | Long Chained Expr | `1 + 2 * 3 - 4 / 2 + ... + 16 * 2 - 18` | `92` | `92` | `92` | **PASS** |
 | 13 | Deep Precedence Mix | `100 - (20 + 30 * (2 + 1)) / 5` | `78` | `78` | `78` | **PASS** |
-| 14 | Direct Div By Zero | `10 / 0` | `Division by zero` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | **PASS** |
-| 15 | Computed Div By Zero | `10 / (5 - 2 - 3)` | `Division by zero` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | **PASS** |
-| 16 | Float Cancel Div Zero | `25 / (0.1 + 0.2 - 0.3)` | `Division by zero` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | `Math Error: Division by zero (or near-zero denominator < 1e-12)` | **PASS** |
-| 17 | Unbalanced Missing `)` | `((2 + 3) * 4` | `Unbalanced parentheses` | `Syntax Error: Unbalanced parentheses: missing closing ')'` | `Syntax Error: Unbalanced parentheses: missing closing ')'` | **PASS** |
-| 18 | Unbalanced Extra `)` | `2 + 3) * 4` | `Unbalanced parentheses` | `Syntax Error: Unbalanced parentheses: unexpected ')' at position 5` | `Syntax Error: Unbalanced parentheses: unexpected ')' at position 5` | **PASS** |
-| 19 | Empty Parentheses | `5 + () * 2` | `Empty parentheses` | `Syntax Error: Empty parentheses '()' at position 5` | `Syntax Error: Empty parentheses '()' at position 5` | **PASS** |
+| 14 | Direct Div By Zero | `10 / 0` | `Division by zero` | `Math Error: Division by zero` | `Math Error: Division by zero` | **PASS** |
+| 15 | Computed Div By Zero | `10 / (5 - 2 - 3)` | `Division by zero` | `Math Error: Division by zero` | `Math Error: Division by zero` | **PASS** |
+| 16 | Float Cancel Div Zero | `25 / (0.1 + 0.2 - 0.3)` | `Division by zero` | `Math Error: Division by zero` | `Math Error: Division by zero` | **PASS** |
+| 17 | Unbalanced Missing `)` | `((2 + 3) * 4` | `Unbalanced parentheses` | `Syntax Error: Unbalanced parentheses: missing ')'` | `Syntax Error: Unbalanced parentheses: missing ')'` | **PASS** |
+| 18 | Unbalanced Extra `)` | `2 + 3) * 4` | `Unbalanced parentheses` | `Syntax Error: Unbalanced parentheses: extra ')'` | `Syntax Error: Unbalanced parentheses: extra ')'` | **PASS** |
+| 19 | Empty Parentheses | `5 + () * 2` | `Empty parentheses` | `Syntax Error: Empty parentheses '()'` | `Syntax Error: Empty parentheses '()'` | **PASS** |
 | 20 | Empty Input String | `"   \t  "` | `Empty input` | `Syntax Error: Empty input expression` | `Syntax Error: Empty input expression` | **PASS** |
-| 21 | Consecutive Operators | `5 + * 3` | `Consecutive operators` | `Syntax Error: Consecutive operators before '*' at position 4` | `Syntax Error: Consecutive operators before '*' at position 4` | **PASS** |
-| 22 | Missing Leading Opnd | `* 5 + 2` | `Missing operand` | `Syntax Error: Missing operand before operator '*' at position 0` | `Syntax Error: Missing operand before operator '*' at position 0` | **PASS** |
-| 23 | Missing Trailing Opnd | `5 + 3 *` | `Missing operand` | `Syntax Error: Missing operand at end of expression` | `Syntax Error: Missing operand at end of expression` | **PASS** |
-| 24 | Invalid Character | `5 + a * 2` | `Invalid character` | `Lexical Error: Invalid character 'a' at position 4` | `Lexical Error: Invalid character 'a' at position 4` | **PASS** |
-| 25 | Missing Operator | `5 (2 + 3)` | `Missing operator` | `Syntax Error: Missing operator before '(' at position 2` | `Syntax Error: Missing operator before '(' at position 2` | **PASS** |
+| 21 | Consecutive Operators | `5 + * 3` | `Consecutive operators` | `Syntax Error: Consecutive operators` | `Syntax Error: Consecutive operators` | **PASS** |
+| 22 | Missing Leading Opnd | `* 5 + 2` | `Missing operand` | `Syntax Error: Missing operand` | `Syntax Error: Missing operand` | **PASS** |
+| 23 | Missing Trailing Opnd | `5 + 3 *` | `Missing operand` | `Syntax Error: Missing operand at end` | `Syntax Error: Missing operand at end` | **PASS** |
+| 24 | Invalid Character | `5 + a * 2` | `Invalid character` | `Lexical Error: Invalid character 'a'` | `Lexical Error: Invalid character 'a'` | **PASS** |
+| 25 | Missing Operator | `5 (2 + 3)` | `Missing operator` | `Syntax Error: Missing operator before '('` | `Syntax Error: Missing operator before '('` | **PASS** |
 
 ### 6.2 Scalability Benchmark Table (`data/benchmark_metrics.csv` — 50 Iterations per Size)
 
 | Input Size (`N` Tokens) | Approach 1 Runtime (Total `us`) | Approach 2 Runtime (Total `us`) | Approach 1 Core Algo (`us`) | Approach 2 Core Algo (`us`) | Approach 1 Peak Memory | Approach 2 Peak Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **100** | 5.71 (±1.84) | 5.63 (±1.07) | 2.47 | 2.51 | 86.5 elems (2,628.5 B) | 15.3 elems (59.7 B) |
-| **500** | 21.94 (±1.71) | 22.00 (±2.40) | 10.45 | 10.45 | 405.0 elems (12,769.6 B) | 22.1 elems (84.2 B) |
-| **1,000** | 44.49 (±6.92) | 43.80 (±5.85) | 22.37 | 22.29 | 798.0 elems (25,311.2 B) | 24.2 elems (92.6 B) |
-| **5,000** | 147.85 (±24.04) | 147.38 (±24.52) | 75.13 | 74.87 | 3,958.9 elems (126,409.9 B) | 28.3 elems (110.2 B) |
-| **10,000** | 195.82 (±16.13) | 194.53 (±15.64) | 99.97 | 98.86 | 7,914.1 elems (252,972.5 B) | 28.8 elems (112.2 B) |
-| **50,000** | **870.82 (±21.51)** | **867.51 (±27.13)** | **448.29** | **444.28** | **39,500.1 elems (1,263,701.4 B)** | **30.8 elems (121.1 B)** |
+| **100** | 2.47 (±0.37) | 2.33 (±0.37) | 1.17 | 0.97 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
+| **500** | 9.89 (±0.60) | 9.17 (±0.34) | 4.70 | 3.97 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
+| **1,000** | 19.21 (±2.18) | 17.66 (±1.36) | 9.16 | 7.79 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
+| **5,000** | 90.18 (±5.33) | 83.18 (±2.84) | 42.68 | 36.25 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
+| **10,000** | 178.71 (±7.85) | 167.15 (±6.90) | 84.99 | 72.41 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
+| **50,000** | **884.20 (±25.09)** | **821.27 (±16.78)** | **425.67** | **360.23** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
 
 ### 6.3 Analytical Graphs & Interpretation
 
 ![Runtime Scalability Comparison](visuals/runtime_comparison.png)
 
-- **Linear $O(n)$ Runtime Scaling:** Both approaches track virtually identically along a clean linear slope (~0.017 us/token end-to-end; ~870.82 us vs. ~867.51 us at `N = 50,000`). Excluding the shared lexical scanner (~49% of total runtime), core stack evaluation takes **448.29 us** (Approach 1) vs. **444.28 us** (Approach 2), confirming aggregate $\Theta(n)$ work because every token is pushed and popped at most once.
+- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **884.20 us** vs. **821.27 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **425.67 us** (Approach 1) vs. **360.23 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~15% faster by avoiding the second pass.
 
 ![Peak Auxiliary Memory Comparison](visuals/memory_comparison.png)
 
-- **Auxiliary Space Divergence ($O(n)$ vs. $O(\text{depth})$):** On a log-log scale, Approach 1 grows strictly linearly with input size (reaching **39,500.1 elements / ~1.26 MB** at `N = 50,000`) because it must materialize the entire postfix vector before Phase 2 starts. By contrast, Approach 2 reduces expressions eagerly whenever `prec(top) >= prec(curOp)`, keeping its combined `values + operators` stack size bounded by nesting depth (**15.3 to 30.8 elements / 59.7 B to 121.1 B**) — a **1,283× reduction in auxiliary elements**.
+- **Auxiliary Space Divergence ($O(n)$ vs. $O(\text{depth})$):** On a log-log scale, Approach 1 grows strictly linearly with input size (reaching **39,520.8 elements / ~1.26 MB** at `N = 50,000`) because it must materialize the entire postfix vector before Phase 2 starts. By contrast, Approach 2 reduces expressions eagerly whenever `prec(top) >= prec(curOp)`, keeping its combined `values + operators` stack size bounded by nesting depth (**15.0 to 30.5 elements / 59.0 B to 119.7 B**) — a **1,296× reduction in auxiliary elements**.
 
 ---
 

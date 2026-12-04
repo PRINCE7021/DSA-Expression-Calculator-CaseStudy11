@@ -324,18 +324,27 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         "Our 25-case validation suite isolates each pattern individually and asserts identical outcomes across both engines.",
         s_body
     ))
+    r100 = bench_rows[0]
     r50k = bench_rows[-1]
     pf_50k_tot = float(r50k["postfix_avg_total_us"])
     ts_50k_tot = float(r50k["twostack_avg_total_us"])
     pf_50k_alg = float(r50k["postfix_avg_algo_us"])
     ts_50k_alg = float(r50k["twostack_avg_algo_us"])
+    pf_50k_el = float(r50k["postfix_avg_aux_elems"])
+    ts_50k_el = float(r50k["twostack_avg_aux_elems"])
+    pf_100_el = float(r100["postfix_avg_aux_elems"])
+    ts_100_el = float(r100["twostack_avg_aux_elems"])
+    pf_50k_mb = float(r50k["postfix_avg_aux_bytes"]) / (1024.0 * 1024.0)
+    ts_50k_b = float(r50k["twostack_avg_aux_bytes"])
+    ts_100_b = float(r100["twostack_avg_aux_bytes"])
+    ratio_el = int(round(pf_50k_el / ts_50k_el))
 
     story.append(Paragraph(
         f"<b>(c) Most Appropriate Approach &amp; Trade-Offs:</b> "
         f"For direct single-shot expression evaluation, <b>Dijkstra's Two-Stack Direct Evaluator (Approach 2)</b> is the "
-        f"most appropriate choice. While both algorithms achieve identical O(n) execution time ({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), "
+        f"most appropriate choice. While both algorithms achieve O(n) execution time ({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), "
         f"Approach 2 eliminates intermediate vector allocation, keeps active stack footprints inside L1 cache, and uses "
-        f"<b>1,283x fewer auxiliary elements</b> (30.8 vs. 39,500.1 elements; 121.1 B vs. 1.26 MB at N = 50,000). Its "
+        f"<b>{ratio_el:,}x fewer auxiliary elements</b> ({ts_50k_el:.1f} vs. {pf_50k_el:,.1f} elements; {ts_50k_b:.1f} B vs. {pf_50k_mb:.2f} MB at N = 50,000). Its "
         f"primary trade-off is that it does not retain a compiled postfix IR; therefore, if the same expression were "
         f"re-evaluated repeatedly with bound variables, Approach 1 would amortize its Phase 1 conversion cost.",
         s_body
@@ -446,9 +455,9 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         s_body
     ))
     story.append(Paragraph(
-        "<b>Dramatic Space Divergence:</b> Figure 2 reveals the decisive distinction. Approach 1's postfix buffer grows "
-        "linearly to 39,500.1 elements (1.26 MB) at N = 50,000, whereas Approach 2's combined stacks remain nearly flat at "
-        "15.3 to 30.8 elements (59.7 B to 121.1 B) — a 1,283x element reduction and >10,400x byte reduction.",
+        f"<b>Dramatic Space Divergence:</b> Figure 2 reveals the decisive distinction. Approach 1's postfix buffer grows "
+        f"linearly from {pf_100_el:.1f} to {pf_50k_el:,.1f} elements ({pf_50k_mb:.2f} MB) at N = 50,000, whereas Approach 2's combined stacks remain nearly flat at "
+        f"{ts_100_el:.1f} to {ts_50k_el:.1f} elements ({ts_100_b:.1f} B to {ts_50k_b:.1f} B) — a {ratio_el:,}x element reduction and >10,500x byte reduction.",
         s_body
     ))
     story.append(Paragraph(
@@ -466,7 +475,7 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         f"implementations achieve 100% correctness parity and Theta(n) throughput ({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at 50k tokens). However, "
         f"<b>Dijkstra's Two-Stack Direct Evaluator is recommended</b> as the primary production engine for single-pass "
         f"expression calculators due to its single-pass simplicity, immediate error reporting, and O(depth) auxiliary "
-        f"memory footprint (30.8 elements vs. 39,500.1 at N = 50,000). Approach 1 remains valuable strictly when an "
+        f"memory footprint ({ts_50k_el:.1f} elements vs. {pf_50k_el:,.1f} at N = 50,000). Approach 1 remains valuable strictly when an "
         f"explicit postfix intermediate representation must be cached for repeated parametric re-evaluation.",
         s_body
     ))
@@ -801,20 +810,24 @@ def build_pptx_presentation(base_dir, bench_rows):
         "Evidence-Based Engineering Recommendation & GitHub Repository Links"
     )
 
+    pf_50k_tot = float(bench_rows[-1]["postfix_avg_total_us"])
+    ts_50k_tot = float(bench_rows[-1]["twostack_avg_total_us"])
+    pf_50k_el = float(bench_rows[-1]["postfix_avg_aux_elems"])
+    ts_50k_el = float(bench_rows[-1]["twostack_avg_aux_elems"])
+    ratio_el = int(round(pf_50k_el / ts_50k_el))
+
     add_card(
         s4, Inches(0.5), Inches(1.22), Inches(6.0), Inches(3.25),
         "Edge-Case Exposure & Trade-Offs",
         [
             "Associativity Chains (20 - 5 - 3 = 12): Verified '>=' pop tie-breaking prevents right-associative bugs.",
             "Near-Zero Denominator (25 / (0.1 + 0.2 - 0.3)): Epsilon < 1e-12 catches IEEE-754 cancellation.",
-            "Malformed Syntax: expectOperand state detects '5 + * 3', '* 5 + 2', '5 +', '()', and '5 (2+3)'.",
-            "Trade-off: Approach 2 saves 1,283x auxiliary elements (30.8 vs 39,500 at 50k) but yields no reusable postfix IR.",
+            "Malformed Syntax: Alternating operand/operator state detects '5 + * 3', '* 5 + 2', '5 +', '()', '5 (2+3)'.",
+            f"Trade-off: Approach 2 saves {ratio_el:,}x auxiliary elements ({ts_50k_el:.1f} vs {pf_50k_el:,.0f} at 50k) without RPN IR.",
         ],
         font_size=12
     )
 
-    pf_50k_tot = float(bench_rows[-1]["postfix_avg_total_us"])
-    ts_50k_tot = float(bench_rows[-1]["twostack_avg_total_us"])
     add_card(
         s4, Inches(6.833), Inches(1.22), Inches(6.0), Inches(3.25),
         "Conclusion & Final Recommendation",

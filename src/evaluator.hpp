@@ -1,214 +1,70 @@
 #ifndef EVALUATOR_HPP
 #define EVALUATOR_HPP
-
 #include <cctype>
 #include <cmath>
-#include <cstddef>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace calc {
+enum TokenType { NUMBER, OPERATOR, LPAREN, RPAREN };
+struct Token { TokenType type; double value; char op; std::size_t pos; };
+struct EvalMetrics { double total_time_us = 0, algo_time_us = 0; std::size_t peak_aux_elements = 0, peak_aux_bytes = 0; };
 
-// Token categories produced by the lexical analyzer.
-enum class TokenType {
-    NUMBER,
-    OPERATOR,
-    LPAREN,
-    RPAREN
-};
+// Precedence: * and / (2) bind tighter than + and - (1)
+inline int precedence(char op) { return (op == '*' || op == '/') ? 2 : (op == '+' || op == '-') ? 1 : 0; }
 
-struct Token {
-    TokenType type;
-    double value;      // Valid when type == NUMBER
-    char op;           // Valid when type == OPERATOR ('+', '-', '*', '/')
-    std::size_t pos;   // 0-based character index in input string
+// Apply binary operator; throws MathError if denominator is zero (< 1e-12)
+inline double applyOperator(double a, double b, char op) {
+    if (op == '+') return a + b;
+    if (op == '-') return a - b;
+    if (op == '*') return a * b;
+    if (std::fabs(b) < 1e-12) throw std::runtime_error("Math Error: Division by zero");
+    return a / b;
+}
 
-    Token() : type(TokenType::NUMBER), value(0.0), op('\0'), pos(0) {}
-    Token(TokenType t, double v, char o, std::size_t p)
-        : type(t), value(v), op(o), pos(p) {}
-};
-
-// Custom exception hierarchy for explicit error reporting.
-class ExpressionError : public std::runtime_error {
-public:
-    explicit ExpressionError(const std::string& msg)
-        : std::runtime_error(msg) {}
-};
-
-class LexicalError : public ExpressionError {
-public:
-    explicit LexicalError(const std::string& msg)
-        : ExpressionError("Lexical Error: " + msg) {}
-};
-
-class SyntaxError : public ExpressionError {
-public:
-    explicit SyntaxError(const std::string& msg)
-        : ExpressionError("Syntax Error: " + msg) {}
-};
-
-class MathError : public ExpressionError {
-public:
-    explicit MathError(const std::string& msg)
-        : ExpressionError("Math Error: " + msg) {}
-};
-
-// Per-execution performance and auxiliary memory instrumentation.
-struct EvalMetrics {
-    double total_time_us;           // End-to-end time (tokenize + evaluate)
-    double algo_time_us;            // Core algorithm time (on pre-tokenized input)
-    std::size_t token_count;        // Total tokens in expression
-    std::size_t peak_aux_elements;  // Peak auxiliary container elements
-    std::size_t peak_aux_bytes;     // Estimated peak auxiliary bytes
-    std::size_t max_op_stack;       // Max operator stack depth
-    std::size_t max_val_stack;      // Max value stack depth
-    std::size_t postfix_size;       // Intermediate postfix vector length (0 for Approach 2)
-
-    EvalMetrics()
-        : total_time_us(0.0),
-          algo_time_us(0.0),
-          token_count(0),
-          peak_aux_elements(0),
-          peak_aux_bytes(0),
-          max_op_stack(0),
-          max_val_stack(0),
-          postfix_size(0) {}
-};
-
-// Operator precedence table: '*' and '/' bind tighter than '+' and '-'.
-inline int precedence(char op) {
-    switch (op) {
-        case '+':
-        case '-':
-            return 1;
-        case '*':
-        case '/':
-            return 2;
-        default:
-            return 0;
+// Lexical + syntax validator: converts infix string into verified tokens
+inline std::vector<Token> tokenize(const std::string& s) {
+    std::vector<Token> tok;
+    bool needOpnd = true, prevLP = false, prevOp = false;
+    int depth = 0;
+    for (std::size_t i = 0; i < s.size();) {
+        unsigned char ch = static_cast<unsigned char>(s[i]);
+        if (std::isspace(ch)) { ++i; continue; }                       // Skip spaces/tabs/newlines
+        if (std::isdigit(ch) || s[i] == '.') {                         // Parse integer or decimal
+            if (!needOpnd) throw std::runtime_error("Syntax Error: Missing operator");
+            std::size_t st = i, dots = 0, digs = 0;
+            while (i < s.size() && (std::isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.'))
+                dots += (s[i] == '.'), digs += (s[i] != '.'), ++i;
+            if (!digs || dots > 1 || s[i - 1] == '.') throw std::runtime_error("Lexical Error: Invalid number");
+            tok.push_back({NUMBER, std::strtod(s.substr(st, i - st).c_str(), nullptr), 0, st});
+            needOpnd = prevLP = prevOp = false;
+        } else if (s[i] == '+' || s[i] == '-' || s[i] == '*' || s[i] == '/') {
+            if (needOpnd) throw std::runtime_error(prevOp ? "Syntax Error: Consecutive operators" : "Syntax Error: Missing operand");
+            tok.push_back({OPERATOR, 0, s[i], i});
+            needOpnd = prevOp = true; prevLP = false; ++i;
+        } else if (s[i] == '(') {
+            if (!needOpnd) throw std::runtime_error("Syntax Error: Missing operator before '('");
+            tok.push_back({LPAREN, 0, '(', i});
+            needOpnd = prevLP = true; prevOp = false; ++depth; ++i;
+        } else if (s[i] == ')') {
+            if (prevLP) throw std::runtime_error("Syntax Error: Empty parentheses '()'");
+            if (needOpnd) throw std::runtime_error("Syntax Error: Missing operand before ')'");
+            if (--depth < 0) throw std::runtime_error("Syntax Error: Unbalanced parentheses: extra ')'");
+            tok.push_back({RPAREN, 0, ')', i});
+            needOpnd = prevLP = prevOp = false; ++i;
+        } else {
+            throw std::runtime_error(std::string("Lexical Error: Invalid character '") + s[i] + "'");
+        }
     }
+    if (tok.empty()) throw std::runtime_error("Syntax Error: Empty input expression");
+    if (needOpnd) throw std::runtime_error(prevLP ? "Syntax Error: Unbalanced parentheses: unclosed '('" : "Syntax Error: Missing operand at end");
+    if (depth > 0) throw std::runtime_error("Syntax Error: Unbalanced parentheses: missing ')'");
+    return tok;
 }
 
-inline bool isSupportedOperator(char ch) {
-    return ch == '+' || ch == '-' || ch == '*' || ch == '/';
-}
-
-// Left-to-right associativity for all four binary arithmetic operators.
-inline bool isLeftAssociative(char /*op*/) {
-    return true;
-}
-
-// Execute a single binary operation with explicit division-by-zero protection.
-inline double applyOperator(double lhs, double rhs, char op) {
-    switch (op) {
-        case '+':
-            return lhs + rhs;
-        case '-':
-            return lhs - rhs;
-        case '*':
-            return lhs * rhs;
-        case '/':
-            if (rhs == 0.0 || std::fabs(rhs) < 1e-12) {
-                throw MathError("Division by zero (or near-zero denominator < 1e-12)");
-            }
-            return lhs / rhs;
-        default:
-            throw SyntaxError(std::string("Unsupported operator '") + op + "'");
-    }
-}
-
-// Lexical analyzer: converts an infix string into a sequence of validated tokens.
-inline std::vector<Token> tokenize(const std::string& expr) {
-    std::vector<Token> tokens;
-    const std::size_t n = expr.size();
-    std::size_t i = 0;
-
-    while (i < n) {
-        unsigned char uch = static_cast<unsigned char>(expr[i]);
-        if (std::isspace(uch)) {
-            ++i;
-            continue;
-        }
-
-        if (std::isdigit(uch) || expr[i] == '.') {
-            std::size_t start = i;
-            bool seen_digit = false;
-            bool seen_dot = false;
-
-            while (i < n) {
-                unsigned char c = static_cast<unsigned char>(expr[i]);
-                if (std::isdigit(c)) {
-                    seen_digit = true;
-                    ++i;
-                } else if (expr[i] == '.') {
-                    if (seen_dot) {
-                        throw LexicalError("Malformed number with multiple decimal points at position " +
-                                           std::to_string(i));
-                    }
-                    seen_dot = true;
-                    ++i;
-                } else {
-                    break;
-                }
-            }
-
-            if (!seen_digit) {
-                throw LexicalError("Standalone decimal point '.' at position " + std::to_string(start));
-            }
-            if (expr[i - 1] == '.') {
-                throw LexicalError("Trailing decimal point without fractional digits at position " +
-                                   std::to_string(start));
-            }
-
-            std::string num_str = expr.substr(start, i - start);
-            char* end_ptr = nullptr;
-            double val = std::strtod(num_str.c_str(), &end_ptr);
-            if (end_ptr == num_str.c_str() || *end_ptr != '\0') {
-                throw LexicalError("Failed to parse numeric literal '" + num_str + "'");
-            }
-            tokens.push_back(Token(TokenType::NUMBER, val, '\0', start));
-            continue;
-        }
-
-        if (isSupportedOperator(expr[i])) {
-            tokens.push_back(Token(TokenType::OPERATOR, 0.0, expr[i], i));
-            ++i;
-            continue;
-        }
-
-        if (expr[i] == '(') {
-            tokens.push_back(Token(TokenType::LPAREN, 0.0, '(', i));
-            ++i;
-            continue;
-        }
-
-        if (expr[i] == ')') {
-            tokens.push_back(Token(TokenType::RPAREN, 0.0, ')', i));
-            ++i;
-            continue;
-        }
-
-        throw LexicalError(std::string("Invalid character '") + expr[i] +
-                           "' at position " + std::to_string(i));
-    }
-
-    if (tokens.empty()) {
-        throw SyntaxError("Empty input expression");
-    }
-
-    return tokens;
-}
-
-// Approach 1: Shunting Yard Infix-to-Postfix conversion + Postfix stack evaluation.
-double evaluateInfixPostfixTokens(const std::vector<Token>& tokens, EvalMetrics& metrics);
-double evaluateInfixPostfix(const std::string& expr, EvalMetrics& metrics);
-
-// Approach 2: Dijkstra's Two-Stack direct infix evaluation.
-double evaluateTwoStackTokens(const std::vector<Token>& tokens, EvalMetrics& metrics);
-double evaluateTwoStack(const std::string& expr, EvalMetrics& metrics);
-
+double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m);
+double evaluateTwoStack(const std::string& expr, EvalMetrics& m);
 }  // namespace calc
-
-#endif  // EVALUATOR_HPP
+#endif
