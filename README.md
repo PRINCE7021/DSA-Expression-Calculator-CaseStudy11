@@ -124,8 +124,8 @@ Implemented in [`src/two_stack_direct.cpp`](src/two_stack_direct.cpp), Approach 
 | **Passes Over Tokens** | 2 passes (Convert → Evaluate) | **1 pass (Online Reduction)** |
 | **Time Complexity** | $\Theta(n)$ | $\Theta(n)$ |
 | **Worst-Case Space** | $\Theta(n)$ (always allocates `postfix`) | $O(n)$ (deeply nested parentheses only) |
-| **Bounded-Nesting Space (depth $d$)** | $\Theta(n)$ (~39,500 elements at $N=50\text{k}$) | **$O(d)$ (~30.8 elements at $N=50\text{k}$)** |
-| **When to Choose** | **Compiled / Cached Formulas:** Convert infix to RPN once, then re-evaluate the same postfix expression many times with changing variable bindings, or emit bytecode/ASTs. | **Single-Shot Calculators & Memory-Constrained Systems:** Evaluate immediately in one pass with minimal heap footprint (~1,283× less auxiliary memory) and instant runtime error reporting. |
+| **Bounded-Nesting Space (depth $d$)** | $\Theta(n)$ (39,520.8 elements at $N=50\text{k}$) | **$O(d)$ (30.5 elements at $N=50\text{k}$)** |
+| **When to Choose** | **Compiled / Cached Formulas:** Convert infix to RPN once, then re-evaluate the same postfix expression many times with changing variable bindings, or emit bytecode/ASTs. | **Single-Shot Calculators & Memory-Constrained Systems:** Evaluate immediately in one pass with minimal heap footprint (~1,296× less auxiliary memory) and instant runtime error reporting. |
 
 ---
 
@@ -134,8 +134,8 @@ Implemented in [`src/two_stack_direct.cpp`](src/two_stack_direct.cpp), Approach 
 ```text
 DSA-Expression-Calculator-CaseStudy11/
 ├── src/
-│   ├── evaluator.hpp            # Shared lexical scanner (tokenize), precedence/associativity rules,
-│   │                            # custom exception hierarchy (LexicalError/SyntaxError/MathError), & EvalMetrics
+│   ├── evaluator.hpp            # Shared lexical & syntax validator (tokenize), precedence/associativity rules,
+│   │                            # std::runtime_error diagnostics (Lexical/Syntax/Math Errors), & EvalMetrics
 │   ├── infix_postfix.cpp        # Approach 1: Shunting Yard conversion + Postfix stack evaluation
 │   ├── two_stack_direct.cpp     # Approach 2: Dijkstra's Two-Stack single-pass direct evaluator
 │   └── main_benchmark.cpp       # 25-case validation driver, 50-run scalability harness (N=100..50000), & CLI
@@ -161,15 +161,15 @@ DSA-Expression-Calculator-CaseStudy11/
 
 ## 5. Edge Cases & Defensive Error Handling
 
-A naive stack calculator crashes on malformed input (`stack::top()` on an empty stack) or silently returns `inf` on division by zero. Our tokenizer and grammatical alternation state machine (`expectOperand`) explicitly trap and report every error category with its character position:
+A naive stack calculator crashes on malformed input (`stack::top()` on an empty stack) or silently returns `inf` on division by zero. Our tokenizer and grammatical alternation state machine (`needOpnd`) explicitly trap and report every error category via `std::runtime_error`:
 
 | Error Class | Triggering Example(s) | Detection Mechanism |
 | :--- | :--- | :--- |
-| **Division by Zero (`MathError`)** | `10 / 0`, `10 / (5 - 2 - 3)`, `25 / (0.1 + 0.2 - 0.3)` | Checked dynamically inside `applyOperator()` using `rhs == 0.0 \|\| std::fabs(rhs) < 1e-12`, catching both literal zero and IEEE 754 floating-point cancellation near zero. |
-| **Unbalanced Brackets (`SyntaxError`)** | `((2 + 3) * 4`, `2 + 3) * 4` | Unexpected `)` triggers empty-stack failure when searching for `(`; leftover `(` on the operator stack at EOF throws a missing-`)` error. |
-| **Empty Parentheses & Empty Input (`SyntaxError`)** | `5 + () * 2`, `"   \t  "` | Empty token list throws `"Empty input expression"`; `)` immediately following `(` (`prevWasLParen`) throws `"Empty parentheses '()'"`. |
-| **Consecutive & Missing Operators (`SyntaxError`)** | `5 + * 3`, `* 5 + 2`, `5 + 3 *`, `5 (2 + 3)` | `expectOperand` alternates strictly between operand and binary operator. Consecutive operators, leading/trailing operators, or missing operators before `(` fail immediately. |
-| **Invalid Characters & Malformed Numbers (`LexicalError`)** | `5 + a * 2`, `3.1.4`, `.` | `tokenize()` rejects non-numeric/non-operator symbols, multiple decimal points, or standalone dots before parsing starts. |
+| **Division by Zero (`Math Error`)** | `10 / 0`, `10 / (5 - 2 - 3)`, `25 / (0.1 + 0.2 - 0.3)` | Checked dynamically inside `applyOperator()` using `std::fabs(b) < 1e-12`, catching both literal zero and IEEE 754 floating-point cancellation near zero. |
+| **Unbalanced Brackets (`Syntax Error`)** | `((2 + 3) * 4`, `2 + 3) * 4` | Unexpected `)` triggers `depth < 0` check (`extra ')'`); leftover `(` at EOF fails via `depth > 0` or `prevLP` (`missing ')'` / `unclosed '('`). |
+| **Empty Parentheses & Empty Input (`Syntax Error`)** | `5 + () * 2`, `"   \t  "` | Empty token list throws `"Syntax Error: Empty input expression"`; `)` immediately following `(` (`prevLP`) throws `"Syntax Error: Empty parentheses '()'"`. |
+| **Consecutive & Missing Operators (`Syntax Error`)** | `5 + * 3`, `* 5 + 2`, `5 + 3 *`, `5 (2 + 3)` | `needOpnd` alternates strictly between operand and binary operator. Consecutive operators, leading/trailing operators, or missing operators before `(` fail immediately. |
+| **Invalid Characters & Malformed Numbers (`Lexical Error`)** | `5 + a * 2`, `3.1.4`, `.` | `tokenize()` rejects non-numeric/non-operator symbols, multiple decimal points, trailing dots, or standalone dots before evaluation begins. |
 
 ---
 
@@ -211,18 +211,18 @@ All experiments below were compiled with `g++ -std=c++11 -O2 -Wall -Wextra` and 
 
 | Input Size (`N` Tokens) | Approach 1 Runtime (Total `us`) | Approach 2 Runtime (Total `us`) | Approach 1 Core Algo (`us`) | Approach 2 Core Algo (`us`) | Approach 1 Peak Memory | Approach 2 Peak Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **100** | 2.47 (±0.37) | 2.33 (±0.37) | 1.17 | 0.97 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
-| **500** | 9.89 (±0.60) | 9.17 (±0.34) | 4.70 | 3.97 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
-| **1,000** | 19.21 (±2.18) | 17.66 (±1.36) | 9.16 | 7.79 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
-| **5,000** | 90.18 (±5.33) | 83.18 (±2.84) | 42.68 | 36.25 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
-| **10,000** | 178.71 (±7.85) | 167.15 (±6.90) | 84.99 | 72.41 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
-| **50,000** | **884.20 (±25.09)** | **821.27 (±16.78)** | **425.67** | **360.23** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
+| **100** | 5.78 (±1.11) | 5.51 (±0.93) | 2.47 | 2.13 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
+| **500** | 23.18 (±3.87) | 22.36 (±5.67) | 9.98 | 9.17 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
+| **1,000** | 45.65 (±13.51) | 41.38 (±6.67) | 21.69 | 18.09 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
+| **5,000** | 158.27 (±31.45) | 145.91 (±26.32) | 75.09 | 64.22 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
+| **10,000** | 205.02 (±21.22) | 190.50 (±17.82) | 97.41 | 82.75 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
+| **50,000** | **887.02 (±25.37)** | **826.60 (±24.64)** | **426.25** | **365.13** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
 
 ### 6.3 Analytical Graphs & Interpretation
 
 ![Runtime Scalability Comparison](visuals/runtime_comparison.png)
 
-- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **884.20 us** vs. **821.27 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **425.67 us** (Approach 1) vs. **360.23 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~15% faster by avoiding the second pass.
+- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **887.02 us** vs. **826.60 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **426.25 us** (Approach 1) vs. **365.13 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~14% faster by avoiding the second pass.
 
 ![Peak Auxiliary Memory Comparison](visuals/memory_comparison.png)
 

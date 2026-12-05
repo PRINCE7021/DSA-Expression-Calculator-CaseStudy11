@@ -486,10 +486,10 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
          Paragraph("Supporting Evidence", s_tbl_hdr)],
         [Paragraph("Standard Calculator / One-Shot CLI", s_tbl_cell),
          Paragraph("Approach 2 (Two-Stack Direct)", s_tbl_cell),
-         Paragraph("1,283x fewer auxiliary elements (30.8 vs 39,500 at 50k) &amp; single-pass L1 locality.", s_tbl_cell)],
+         Paragraph(f"{ratio_el:,}x fewer auxiliary elements ({ts_50k_el:.1f} vs {pf_50k_el:,.0f} at 50k) &amp; single-pass L1 locality.", s_tbl_cell)],
         [Paragraph("Embedded / Memory-Constrained MCU", s_tbl_cell),
          Paragraph("Approach 2 (Two-Stack Direct)", s_tbl_cell),
-         Paragraph("Bounded O(depth) memory (~121 B vs 1.26 MB) avoids large heap allocations.", s_tbl_cell)],
+         Paragraph(f"Bounded O(depth) memory (~{ts_50k_b:.0f} B vs {pf_50k_mb:.2f} MB) avoids large heap allocations.", s_tbl_cell)],
         [Paragraph("Formula Engine (Evaluate N Times)", s_tbl_cell),
          Paragraph("Approach 1 (Infix-to-Postfix)", s_tbl_cell),
          Paragraph("Compiled RPN vector can be stored once and re-executed without re-parsing infix.", s_tbl_cell)],
@@ -859,7 +859,7 @@ def build_pptx_presentation(base_dir, bench_rows):
 
     links = [
         ("GitHub Repository (Complete Code, Data, Visuals & Docs)", REPO_URL),
-        ("Analytical PDF Report (Monochrome, 6 Pages)", f"{REPO_URL}/blob/main/docs/Analytical_Report_Prince_Singh_150096725168.pdf"),
+        ("Analytical PDF Report (Monochrome, 5 Pages)", f"{REPO_URL}/blob/main/docs/Analytical_Report_Prince_Singh_150096725168.pdf"),
         ("Algorithm Design Document (Pseudocode, Invariants & Proofs)", f"{REPO_URL}/blob/main/docs/Algorithm_Design_Document.md"),
         ("C++11 Source Code & Benchmark CSVs", f"{REPO_URL}/tree/main/src"),
     ]

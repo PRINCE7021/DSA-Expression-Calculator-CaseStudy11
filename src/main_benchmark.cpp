@@ -33,10 +33,12 @@ double sd(const std::vector<double>& v, double m) { double s = 0; for (double x 
 
 int main(int argc, char* argv[]) {
     if (argc == 3 && std::string(argv[1]) == "--eval") { // Optional CLI evaluator mode
-        calc::EvalMetrics m1, m2;
-        std::cout << "Postfix: " << calc::evaluateInfixPostfix(argv[2], m1) << " (" << m1.total_time_us << " us)\n"
-                  << "TwoStk : " << calc::evaluateTwoStack(argv[2], m2) << " (" << m2.total_time_us << " us)\n";
-        return 0;
+        try {
+            calc::EvalMetrics m1, m2;
+            std::cout << "Postfix: " << calc::evaluateInfixPostfix(argv[2], m1) << " (" << m1.total_time_us << " us)\n"
+                      << "TwoStk : " << calc::evaluateTwoStack(argv[2], m2) << " (" << m2.total_time_us << " us)\n";
+            return 0;
+        } catch (const std::exception& e) { std::cerr << e.what() << "\n"; return 1; }
     }
     // 1. Validation Suite: 25 cases (precedence, associativity, whitespace, boundaries & errors)
     const Test tests[] = {
