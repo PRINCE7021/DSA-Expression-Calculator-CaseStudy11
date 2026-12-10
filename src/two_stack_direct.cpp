@@ -9,52 +9,54 @@ double evaluateTwoStack(const std::string& expr, EvalMetrics& m) {
     auto t0 = std::chrono::high_resolution_clock::now();
     std::vector<Token> tokens = tokenize(expr);
     auto a0 = std::chrono::high_resolution_clock::now();
-    // [Hinglish] Tokenization aur validation ke baad core two-stack algorithm ka high-resolution timer start karte hain.
+    // [Hinglish] Input string ko tokenize/validate karke two-stack direct algorithm ka high-resolution timer start karte hain.
 
-    std::stack<double> vals;
-    std::stack<char> ops;
+    std::stack<double> values;
+    std::stack<char> operators;
     std::size_t peakEl = 0, peakBytes = 0;
-    auto track = [&]() {
-        peakEl = std::max(peakEl, vals.size() + ops.size());
-        peakBytes = std::max(peakBytes, vals.size() * sizeof(double) + ops.size() * sizeof(char));
+    auto recordMem = [&]() {
+        peakEl = std::max(peakEl, values.size() + operators.size());
+        peakBytes = std::max(peakBytes, values.size() * sizeof(double) + operators.size() * sizeof(char));
     };
-    // [Hinglish] 2 separate stacks (vals for numbers, ops for operators/'(') banaye; koi postfix vector nahi banega isliye memory bahut kam lagti hai.
+    // [Hinglish] Do separate stacks (values & operators) banaye; postfix buffer nahi banta isliye memory footprint bahut chhota rehta hai.
 
-    auto reduce = [&]() {
-        char op = ops.top(); ops.pop();
-        double rhs = vals.top(); vals.pop();
-        double lhs = vals.top(); vals.pop();
-        vals.push(applyOperator(lhs, rhs, op));
-        track();
+    auto reduceTop = [&]() {
+        char op = operators.top(); operators.pop();
+        double rhs = values.top(); values.pop();
+        double lhs = values.top(); values.pop();
+        values.push(applyOperator(lhs, rhs, op));
+        recordMem();
     };
-    // [Hinglish] reduce() helper turant 1 operator aur 2 values pop karke calculation karta hai aur sub-result wapas vals stack par push karta hai.
+    // [Hinglish] reduceTop() 1 operator aur 2 operands pop karke turant calculation karta hai aur sub-result wapas values stack par rakhta hai.
 
-    for (const Token& t : tokens) {
-        if (t.type == NUMBER) { vals.push(t.value); track(); }
-        else if (t.type == LPAREN) { ops.push('('); track(); }
-        else if (t.type == RPAREN) {
-            while (ops.top() != '(') reduce();
-            ops.pop();
-        // [Hinglish] Single-pass loop: number vals par aur '(' ops par jata hai; ')' aate hi '(' milne tak saare inner operations turant reduce hote hain.
+    for (const Token& tok : tokens) {
+        if (tok.type == NUMBER) { values.push(tok.value); recordMem(); }
+        else if (tok.type == LPAREN) { operators.push('('); recordMem(); }
+        else if (tok.type == RPAREN) {
+            while (operators.top() != '(') reduceTop();
+            operators.pop();
+        // [Hinglish] Single-pass loop: number values par aur '(' operators par jata hai; ')' milte hi '(' tak saare inner ops reduce hote hain.
 
         } else {
-            while (!ops.empty() && ops.top() != '(' && precedence(ops.top()) >= precedence(t.op))
-                reduce();
-            ops.push(t.op); track();
+            while (!operators.empty() && operators.top() != '(' &&
+                   precedence(operators.top()) >= precedence(tok.op)) {
+                reduceTop();
+            }
+            operators.push(tok.op); recordMem();
         }
-        // [Hinglish] Naya operator aane par '>=' (left-associativity) check karke pehle wale equal/high precedence ops ko on-the-fly reduce karte hain.
+        // [Hinglish] Naya operator aane par '>=' (left-associativity) check karke equal/high priority wale pending ops ko on-the-fly solve karte hain.
     }
 
-    while (!ops.empty()) reduce();
-    // [Hinglish] Expression ke end par ops stack mein bache hue saare pending operators ko reduce karke final single value banate hain.
+    while (!operators.empty()) reduceTop();
+    // [Hinglish] End mein bache hue saare pending operators ko reduceTop() se solve karke single final value banate hain.
 
     auto t1 = std::chrono::high_resolution_clock::now();
     m.algo_time_us = std::chrono::duration<double, std::micro>(t1 - a0).count();
     m.total_time_us = std::chrono::duration<double, std::micro>(t1 - t0).count();
     m.peak_aux_elements = peakEl;
     m.peak_aux_bytes = peakBytes;
-    return vals.top();
-    // [Hinglish] Total time, algo time, aur peak combined stack size record karke vals.top() (exact result) return karte hain.
+    return values.top();
+    // [Hinglish] Runtime aur peak combined stack metrics record karke final answer (values.top()) return karte hain.
 }
 
 }  // namespace calc

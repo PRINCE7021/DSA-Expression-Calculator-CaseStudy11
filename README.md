@@ -162,14 +162,14 @@ DSA-Expression-Calculator-CaseStudy11/
 
 ## 5. Edge Cases & Defensive Error Handling
 
-A naive stack calculator crashes on malformed input (`stack::top()` on an empty stack) or silently returns `inf` on division by zero. Our tokenizer and grammatical alternation state machine (`needOpnd`) explicitly trap and report every error category via `std::runtime_error`:
+A naive stack calculator crashes on malformed input (`stack::top()` on an empty stack) or silently returns `inf` on division by zero. Our tokenizer and grammatical alternation state machine (`needOperand`) explicitly trap and report every error category via `std::runtime_error`:
 
 | Error Class | Triggering Example(s) | Detection Mechanism |
 | :--- | :--- | :--- |
-| **Division by Zero (`Math Error`)** | `10 / 0`, `10 / (5 - 2 - 3)`, `25 / (0.1 + 0.2 - 0.3)` | Checked dynamically inside `applyOperator()` using `std::fabs(b) < 1e-12`, catching both literal zero and IEEE 754 floating-point cancellation near zero. |
-| **Unbalanced Brackets (`Syntax Error`)** | `((2 + 3) * 4`, `2 + 3) * 4` | Unexpected `)` triggers `depth < 0` check (`extra ')'`); leftover `(` at EOF fails via `depth > 0` or `prevLP` (`missing ')'` / `unclosed '('`). |
-| **Empty Parentheses & Empty Input (`Syntax Error`)** | `5 + () * 2`, `"   \t  "` | Empty token list throws `"Syntax Error: Empty input expression"`; `)` immediately following `(` (`prevLP`) throws `"Syntax Error: Empty parentheses '()'"`. |
-| **Consecutive & Missing Operators (`Syntax Error`)** | `5 + * 3`, `* 5 + 2`, `5 + 3 *`, `5 (2 + 3)` | `needOpnd` alternates strictly between operand and binary operator. Consecutive operators, leading/trailing operators, or missing operators before `(` fail immediately. |
+| **Division by Zero (`Math Error`)** | `10 / 0`, `10 / (5 - 2 - 3)`, `25 / (0.1 + 0.2 - 0.3)` | Checked dynamically inside `applyOperator()` using `std::fabs(rhs) < 1e-12`, catching both literal zero and IEEE 754 floating-point cancellation near zero. |
+| **Unbalanced Brackets (`Syntax Error`)** | `((2 + 3) * 4`, `2 + 3) * 4` | Unexpected `)` triggers `parenDepth < 0` check (`extra ')'`); leftover `(` at EOF fails via `parenDepth > 0` or `prevOpenParen` (`missing ')'` / `unclosed '('`). |
+| **Empty Parentheses & Empty Input (`Syntax Error`)** | `5 + () * 2`, `"   \t  "` | Empty token list throws `"Syntax Error: Empty input expression"`; `)` immediately following `(` (`prevOpenParen`) throws `"Syntax Error: Empty parentheses '()'"`. |
+| **Consecutive & Missing Operators (`Syntax Error`)** | `5 + * 3`, `* 5 + 2`, `5 + 3 *`, `5 (2 + 3)` | `needOperand` alternates strictly between operand and binary operator. Consecutive operators, leading/trailing operators, or missing operators before `(` fail immediately. |
 | **Invalid Characters & Malformed Numbers (`Lexical Error`)** | `5 + a * 2`, `3.1.4`, `.` | `tokenize()` rejects non-numeric/non-operator symbols, multiple decimal points, trailing dots, or standalone dots before evaluation begins. |
 
 ---
@@ -212,18 +212,18 @@ All experiments below were compiled with `g++ -std=c++11 -O2 -Wall -Wextra` and 
 
 | Input Size (`N` Tokens) | Approach 1 Runtime (Total `us`) | Approach 2 Runtime (Total `us`) | Approach 1 Core Algo (`us`) | Approach 2 Core Algo (`us`) | Approach 1 Peak Memory | Approach 2 Peak Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **100** | 6.15 (±1.62) | 6.51 (±4.76) | 2.59 | 3.08 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
-| **500** | 33.27 (±44.72) | 23.62 (±3.98) | 15.51 | 10.28 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
-| **1,000** | 44.78 (±5.83) | 41.45 (±4.62) | 20.26 | 17.89 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
-| **5,000** | 158.14 (±30.90) | 146.51 (±26.82) | 74.19 | 64.17 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
-| **10,000** | 203.75 (±19.03) | 188.19 (±16.06) | 96.43 | 82.56 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
-| **50,000** | **879.92 (±23.04)** | **817.45 (±20.48)** | **422.08** | **361.75** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
+| **100** | 5.84 (±1.12) | 5.50 (±0.96) | 2.52 | 2.13 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
+| **500** | 24.92 (±4.81) | 23.28 (±4.21) | 11.14 | 9.66 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
+| **1,000** | 43.50 (±7.17) | 41.37 (±7.37) | 20.21 | 17.71 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
+| **5,000** | 158.95 (±34.06) | 148.03 (±26.15) | 73.96 | 64.59 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
+| **10,000** | 202.96 (±20.42) | 187.47 (±16.67) | 96.80 | 82.53 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
+| **50,000** | **863.68 (±25.10)** | **800.93 (±26.38)** | **417.58** | **355.83** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
 
 ### 6.3 Analytical Graphs & Interpretation
 
 ![Runtime Scalability Comparison](visuals/runtime_comparison.png)
 
-- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **879.92 us** vs. **817.45 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **422.08 us** (Approach 1) vs. **361.75 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~14% faster by avoiding the second pass.
+- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.016–0.017 us/token end-to-end; **863.68 us** vs. **800.93 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **417.58 us** (Approach 1) vs. **355.83 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~15% faster by avoiding the second pass.
 
 ![Peak Auxiliary Memory Comparison](visuals/memory_comparison.png)
 

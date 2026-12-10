@@ -214,7 +214,7 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(Paragraph(
         "Both investigated paradigms share an O(L) lexical and syntactic scanner (tokenize) that converts L input "
         "characters into n validated tokens (NUMBER, OPERATOR, LPAREN, RPAREN) and tracks an operand-expectation "
-        "state (needOpnd) plus parenthesis depth in a single pass.",
+        "state (needOperand) plus parenthesis depth in a single pass.",
         s_body
     ))
 
@@ -240,19 +240,19 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     ]))
 
     ts_pseudo = (
-        "reduce(): op = ops.pop(); rhs = vals.pop(); lhs = vals.pop(); vals.push(applyOp(lhs, rhs, op))\n"
+        "reduceTop(): op = operators.pop(); rhs = values.pop(); lhs = values.pop(); values.push(applyOp(lhs, rhs, op))\n"
         "For tok in tokens:\n"
-        "  NUMBER -> vals.push(tok.val) | '(' -> ops.push('(')\n"
-        "  ')'    -> while ops.top != '(': reduce(); ops.pop()\n"
-        "  OP     -> while ops.top != '(' and prec(top) >= prec(OP): reduce(); ops.push(OP)\n"
-        "Drain remaining ops with reduce(); return vals.top()."
+        "  NUMBER -> values.push(tok.val) | '(' -> operators.push('(')\n"
+        "  ')'    -> while operators.top != '(': reduceTop(); operators.pop()\n"
+        "  OP     -> while operators.top != '(' and prec(top) >= prec(OP): reduceTop(); operators.push(OP)\n"
+        "Drain remaining operators with reduceTop(); return values.top()."
     )
     story.append(KeepTogether([
         Paragraph("2.2 Approach 2: Dijkstra's Two-Stack Direct Evaluator", s_h2),
         Paragraph(
             "The Two-Stack algorithm eliminates the intermediate postfix array by performing immediate eager reductions "
-            "using two synchronized stacks: vals (double) and ops (char). Whenever an operator of equal or lower "
-            "precedence arrives (or ')' closes a subexpression), reduce() pops one operator and two values on the fly.",
+            "using two synchronized stacks: values (double) and operators (char). Whenever an operator of equal or lower "
+            "precedence arrives (or ')' closes a subexpression), reduceTop() pops one operator and two values on the fly.",
             s_body
         ),
         Preformatted(ts_pseudo, s_code),
@@ -261,7 +261,7 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(Paragraph(
         "<b>Correctness Invariants:</b> Inside each parenthesis frame on the operator stack, precedences are strictly "
         "increasing from bottom to top because ties and lower-precedence arrivals trigger eager pops. Consequently, at "
-        "most two operators coexist per frame. Moreover, Approach 2 preserves |vals| = |binary_ops| + 1 after every "
+        "most two operators coexist per frame. Moreover, Approach 2 preserves |values| = |binary_ops| + 1 after every "
         "operand, guaranteeing a single final value at termination.",
         s_body
     ))
@@ -313,7 +313,7 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         "than exact 0.0, defeating naive 'rhs == 0.0' checks. Pathological deeply nested parentheses ('((((...))))') degrade "
         "Approach 2 from O(depth) to O(n) stack space (empirically verified at depth=2,000: 2,003 elements), while "
         "consecutive operators ('5 + * 3'), empty parens ('()'), missing operators ('5 (2+3)'), and trailing operators "
-        "('5 + 3 *') corrupt naive stack evaluators lacking our needOpnd state invariant. Our 25-case suite exposes every case.",
+        "('5 + 3 *') corrupt naive stack evaluators lacking our needOperand state invariant. Our 25-case suite exposes every case.",
         s_body
     ))
 
@@ -810,7 +810,7 @@ def build_pptx_presentation(base_dir, bench_rows):
         ("Floating-Point Math", "IEEE-754 double via std::strtod; '/' always yields real division (7 / 2 = 3.5)."),
         ("Binary Operators", "+, -, *, / strictly take 2 operands; implicit multiplication like 5(2+3) is rejected."),
         ("Division-by-Zero Guard", "|rhs| < 1e-12 catches literal 10/0, computed 10/(5-2-3), and 0.1+0.2-0.3."),
-        ("Syntax State Machine", "needOpnd flag catches empty '()', unbalanced parens, '5+*3', '*5+2', and '5+a'."),
+        ("Syntax State Machine", "needOperand flag catches empty '()', unbalanced parens, '5+*3', '*5+2', and '5+a'."),
     ], font_size=11.2)
     add_footer(s1, 1)
 
@@ -858,11 +858,11 @@ def build_pptx_presentation(base_dir, bench_rows):
 
     add_flow_node(s2, Inches(7.02), Inches(1.80), Inches(1.38), Inches(0.56), "Infix\nTokens", WHITE, NAVY, EMERALD)
     add_arrow_label(s2, Inches(8.42), Inches(1.90), Inches(0.28), Inches(0.32))
-    add_flow_node(s2, Inches(8.72), Inches(1.80), Inches(2.35), Inches(0.56), "vals + ops Stacks\nEager reduce() on the fly", EMERALD, WHITE)
+    add_flow_node(s2, Inches(8.72), Inches(1.80), Inches(2.35), Inches(0.56), "values + operators\nEager reduceTop() on fly", EMERALD, WHITE)
     add_arrow_label(s2, Inches(11.09), Inches(1.90), Inches(0.28), Inches(0.32))
     add_flow_node(s2, Inches(11.39), Inches(1.80), Inches(1.24), Inches(0.56), "Direct\nResult", NAVY, WHITE)
     add_bullets_box(s2, Inches(7.02), Inches(2.52), Inches(5.65), Inches(1.18), [
-        ("Key Invariants", "|vals| = |binary_ops| + 1; max 2 pending ops per '(' frame (strictly increasing prec)."),
+        ("Key Invariants", "|values| = |binary_ops| + 1; max 2 pending ops per '(' frame (strictly increasing prec)."),
         ("Efficiency", "Zero postfix vector allocation; fits inside L1 cache with O(depth) space."),
     ], font_size=10.8)
 
@@ -874,7 +874,7 @@ def build_pptx_presentation(base_dir, bench_rows):
         ["Time Complexity (All Cases)", "Theta(n) — 2 sequential linear passes", "Theta(n) — 1 single online pass"],
         ["Worst-Case Auxiliary Space", "O(n) — Full postfix vector (m <= n)", "O(n) — Only on pathological deep '((...))'"],
         ["Bounded-Nesting Space (depth d)", "Theta(n) — Always buffers m ~ 0.79n tokens", "O(d) — Bounded by ~3(d + 1) elements"],
-        ["Implementation Complexity", "Moderate (65 LOC, 2 loops + vector IR)", "Low (56 LOC, 1 loop + reduce() helper)"],
+        ["Implementation Complexity", "Moderate (65 LOC, 2 loops + vector IR)", "Low (56 LOC, 1 loop + reduceTop() helper)"],
         ["Intermediate Representation (IR)", "Yes — Reusable Postfix (RPN) token list", "No — Transient evaluation only"],
         ["Error Detection Timing", "Syntax in tokenize(); Math Error in Pass 2", "Syntax in tokenize(); Math Error immediately"],
     ]
