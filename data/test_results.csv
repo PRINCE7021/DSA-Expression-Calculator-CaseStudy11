@@ -1,17 +1,17 @@
 test_id,category,expression,expected_status,expected_output,postfix_status,postfix_output,twostack_status,twostack_output,match_status,postfix_time_us,twostack_time_us,postfix_aux_elems,twostack_aux_elems
-1,"Basic Operations","12 + 8 - 4",OK,"16",OK,"16",OK,"16",PASS,11.167,5.5,7,3
-2,"Operator Precedence","2 + 3 * 4 - 6 / 2",OK,"11",OK,"11",OK,"11",PASS,1.666,3.584,12,5
-3,"Left Associativity","20 - 5 - 3",OK,"12",OK,"12",OK,"12",PASS,0.833,0.666,7,3
-4,"Division Associativity","48 / 6 / 2",OK,"4",OK,"4",OK,"4",PASS,0.625,0.584,7,3
-5,"Parentheses Override","(2 + 3) * (4 - 1)",OK,"15",OK,"15",OK,"15",PASS,4.666,1.041,10,6
-6,"Nested Parentheses","((((10 + 2) * 3) - 6) / (2 + 3))",OK,"6",OK,"6",OK,"6",PASS,2.125,1.25,14,7
-7,"Floating-Point & Multi","125.5 + 24.5 * 2.0 - 10.25 / 0.5",OK,"154",OK,"154",OK,"154",PASS,2.042,1,12,5
-8,"Floating Division","7 / 2 + 1 / 4",OK,"3.75",OK,"3.75",OK,"3.75",PASS,1.125,0.667,10,5
-9,"Arbitrary Whitespace","  \t 12  +  \n ( 8 * 3 ) - 4  ",OK,"32",OK,"32",OK,"32",PASS,7.167,1.167,10,6
-10,"Boundary Single Num","42",OK,"42",OK,"42",OK,"42",PASS,0.25,0.166,2,1
-11,"Boundary Wrapped Num","((( 7.5 )))",OK,"7.5",OK,"7.5",OK,"7.5",PASS,0.792,0.667,4,4
-12,"Long Chained Expr","1 + 2 * 3 - 4 / 2 + 5 * 6 - 7 + 8 / 4 + 9 * 2 - 10 + 11 * 3 - 12 / 3 + 14 - 15 / 5 + 16 * 2 - 18",OK,"92",OK,"92",OK,"92",PASS,3.125,2.292,48,5
-13,"Deep Precedence Mix","100 - (20 + 30 * (2 + 1)) / 5",OK,"78",OK,"78",OK,"78",PASS,1.625,1.041,16,11
+1,"Basic Operations","12 + 8 - 4",OK,"16",OK,"16",OK,"16",PASS,21.917,2.958,7,3
+2,"Operator Precedence","2 + 3 * 4 - 6 / 2",OK,"11",OK,"11",OK,"11",PASS,14.958,1.916,12,5
+3,"Left Associativity","20 - 5 - 3",OK,"12",OK,"12",OK,"12",PASS,1.167,0.792,7,3
+4,"Division Associativity","48 / 6 / 2",OK,"4",OK,"4",OK,"4",PASS,0.917,0.792,7,3
+5,"Parentheses Override","(2 + 3) * (4 - 1)",OK,"15",OK,"15",OK,"15",PASS,5.083,1.791,10,6
+6,"Nested Parentheses","((((10 + 2) * 3) - 6) / (2 + 3))",OK,"6",OK,"6",OK,"6",PASS,2.958,1.708,14,7
+7,"Floating-Point & Multi","125.5 + 24.5 * 2.0 - 10.25 / 0.5",OK,"154",OK,"154",OK,"154",PASS,2.541,1.667,12,5
+8,"Floating Division","7 / 2 + 1 / 4",OK,"3.75",OK,"3.75",OK,"3.75",PASS,1.583,0.917,10,5
+9,"Arbitrary Whitespace","  \t 12  +  \n ( 8 * 3 ) - 4  ",OK,"32",OK,"32",OK,"32",PASS,6.542,1.416,10,6
+10,"Boundary Single Num","42",OK,"42",OK,"42",OK,"42",PASS,0.375,0.25,2,1
+11,"Boundary Wrapped Num","((( 7.5 )))",OK,"7.5",OK,"7.5",OK,"7.5",PASS,1.041,0.792,4,4
+12,"Long Chained Expr","1 + 2 * 3 - 4 / 2 + 5 * 6 - 7 + 8 / 4 + 9 * 2 - 10 + 11 * 3 - 12 / 3 + 14 - 15 / 5 + 16 * 2 - 18",OK,"92",OK,"92",OK,"92",PASS,4.25,3.083,48,5
+13,"Deep Precedence Mix","100 - (20 + 30 * (2 + 1)) / 5",OK,"78",OK,"78",OK,"78",PASS,2.25,1.709,16,11
 14,"Direct Div By Zero","10 / 0",ERROR,"Division by zero",ERROR,"Math Error: Division by zero",ERROR,"Math Error: Division by zero",PASS,0,0,0,0
 15,"Computed Div By Zero","10 / (5 - 2 - 3)",ERROR,"Division by zero",ERROR,"Math Error: Division by zero",ERROR,"Math Error: Division by zero",PASS,0,0,0,0
 16,"Float Cancel Div Zero","25 / (0.1 + 0.2 - 0.3)",ERROR,"Division by zero",ERROR,"Math Error: Division by zero",ERROR,"Math Error: Division by zero",PASS,0,0,0,0

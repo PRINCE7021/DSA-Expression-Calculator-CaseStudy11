@@ -193,6 +193,7 @@ Let $n$ be the number of tokens in the expression, $m \le n$ be the number of no
 | **Auxiliary Space (Worst Case)** | $\Theta(n)$ (always allocates full `postfix`) | $\Theta(n)$ (e.g., $n/3$ nested `((...))`) |
 | **Auxiliary Space (Bounded Nesting $d$)** | $\Theta(n)$ (still stores $m = \Theta(n)$ tokens) | $\Theta(d)$ ($\le 3d$ elements total) |
 | **Cache / Allocation Overhead** | Higher (`vector<Token>` buffer of size $m$) | Minimal (tiny stack footprints fit in L1 cache) |
+| **Implementation Complexity** | Moderate (65 LOC, 2 sequential loops + buffer) | Low (56 LOC, 1 loop + `reduce()` helper) |
 
 ### Proof of $\Theta(n)$ Time Complexity
 In both algorithms, each token is inspected once in the main loop (`O(n)` iterations). Every operator or `'('` is pushed onto the operator stack **at most once** and popped **at most once**. In Approach 1, each of the $m \le n$ postfix tokens is pushed onto `evalStack` or popped twice in Phase 2 (`O(m)`). In Approach 2, each binary operator triggers `ReduceTop()` exactly once (`O(n)`). By amortized aggregate analysis, total work across all stack operations is strictly $\Theta(n)$.

@@ -13,7 +13,8 @@ std::string csv(const std::string& s) {
     for (char c : s) o += (c == '"') ? "\"\"" : (c == '\n') ? "\\n" : (c == '\t') ? "\\t" : std::string(1, c);
     return o + "\"";
 }
-// Build random valid infix expression (~target tokens, depth <= 6 parens)
+// [Hinglish] Test struct validation cases store karta hai aur csv() helper commas/tabs/newlines ko safe CSV format mein escape karta hai.
+
 std::string genExpr(std::size_t target, std::mt19937& rng, std::size_t& actual) {
     const char ops[] = {'+', '-', '*', '/'};
     std::uniform_int_distribution<int> opD(0, 3), numD(1, 99), pct(0, 99);
@@ -27,12 +28,15 @@ std::string genExpr(std::size_t target, std::mt19937& rng, std::size_t& actual) 
     }
     return os.str();
 }
+// [Hinglish] Yeh deterministic generator (seed 42) N tokens ke random valid infix expressions banata hai jisme +, -, *, /, decimals aur depth<=6 parens hain.
+
 double avg(const std::vector<double>& v) { double s = 0; for (double x : v) s += x; return s / v.size(); }
 double sd(const std::vector<double>& v, double m) { double s = 0; for (double x : v) s += (x - m) * (x - m); return std::sqrt(s / v.size()); }
+// [Hinglish] Benchmark ke 50 runs ka mean aur standard deviation calculate karne ke liye math helpers.
 }  // namespace
 
 int main(int argc, char* argv[]) {
-    if (argc == 3 && std::string(argv[1]) == "--eval") { // Optional CLI evaluator mode
+    if (argc == 3 && std::string(argv[1]) == "--eval") {
         try {
             calc::EvalMetrics m1, m2;
             std::cout << "Postfix: " << calc::evaluateInfixPostfix(argv[2], m1) << " (" << m1.total_time_us << " us)\n"
@@ -40,7 +44,8 @@ int main(int argc, char* argv[]) {
             return 0;
         } catch (const std::exception& e) { std::cerr << e.what() << "\n"; return 1; }
     }
-    // 1. Validation Suite: 25 cases (precedence, associativity, whitespace, boundaries & errors)
+    // [Hinglish] CLI mode (--eval "expr"): viva demo mein koi bhi custom expression turant run karke result aur time dikhane ke liye.
+
     const Test tests[] = {
         {1,"Basic Operations","12 + 8 - 4",0,16,""}, {2,"Operator Precedence","2 + 3 * 4 - 6 / 2",0,11,""}, {3,"Left Associativity","20 - 5 - 3",0,12,""},
         {4,"Division Associativity","48 / 6 / 2",0,4,""}, {5,"Parentheses Override","(2 + 3) * (4 - 1)",0,15,""}, {6,"Nested Parentheses","((((10 + 2) * 3) - 6) / (2 + 3))",0,6,""},
@@ -52,6 +57,8 @@ int main(int argc, char* argv[]) {
         {22,"Missing Leading Opnd","* 5 + 2",1,0,"Missing operand"}, {23,"Missing Trailing Opnd","5 + 3 *",1,0,"Missing operand"}, {24,"Invalid Character","5 + a * 2",1,0,"Invalid character"},
         {25,"Missing Operator","5 (2 + 3)",1,0,"Missing operator"}
     };
+    // [Hinglish] 25 validation test cases: basic math, precedence, left-associativity, nested brackets, decimals, boundary cases, div-by-zero, aur syntax errors.
+
     std::ofstream tcsv("data/test_results.csv");
     tcsv << "test_id,category,expression,expected_status,expected_output,postfix_status,postfix_output,twostack_status,twostack_output,match_status,postfix_time_us,twostack_time_us,postfix_aux_elems,twostack_aux_elems\n";
     int pass = 0;
@@ -64,8 +71,8 @@ int main(int argc, char* argv[]) {
         tcsv << t.id << "," << csv(t.cat) << "," << csv(t.expr) << "," << (t.err ? "ERROR" : "OK") << "," << csv(ex.str()) << "," << s1 << "," << csv(o1) << "," << s2 << "," << csv(o2) << "," << (ok ? "PASS" : "FAIL") << "," << m1.total_time_us << "," << m2.total_time_us << "," << m1.peak_aux_elements << "," << m2.peak_aux_elements << "\n";
     }
     std::cout << "Validation Passed: " << pass << "/25\n";
+    // [Hinglish] Har test case ko dono approaches par run karke verify karta hai ki outputs 100% match hon aur results data/test_results.csv mein save karta hai.
 
-    // 2. Scalability Benchmark: 50 iterations per size (N = 100 to 50,000 tokens)
     std::ofstream bcsv("data/benchmark_metrics.csv");
     bcsv << "target_tokens,avg_actual_tokens,iterations,postfix_avg_total_us,postfix_std_total_us,twostack_avg_total_us,twostack_std_total_us,postfix_avg_algo_us,postfix_std_algo_us,twostack_avg_algo_us,twostack_std_algo_us,postfix_avg_aux_elems,twostack_avg_aux_elems,postfix_avg_aux_bytes,twostack_avg_aux_bytes\n";
     std::mt19937 rng(42); volatile double sink = 0;
@@ -81,5 +88,11 @@ int main(int argc, char* argv[]) {
         bcsv << std::fixed << std::setprecision(2) << n << "," << std::setprecision(1) << avg(ak) << ",50," << std::setprecision(2) << mp << "," << sd(pt, mp) << "," << mt << "," << sd(tt, mt) << "," << map << "," << sd(pa, map) << "," << mat << "," << sd(ta, mat) << "," << std::setprecision(1) << avg(pe) << "," << avg(te) << "," << avg(pb) << "," << avg(tb) << "\n";
         std::cout << std::fixed << std::setprecision(2) << "N=" << std::setw(5) << n << " | PF: " << mp << " us (" << std::setprecision(1) << avg(pe) << " elems) | TS: " << std::setprecision(2) << mt << " us (" << std::setprecision(1) << avg(te) << " elems)\n";
     }
+    // [Hinglish] 6 sizes (N=100..50000) par 50-50 runs chalake runtime aur memory compare karta hai; alternating order CPU cache bias rokne ke liye rakha hai.
+
+    std::string deep = "1"; for (int i = 0; i < 2000; ++i) deep = "(" + deep + " + 1)";
+    calc::EvalMetrics dm1, dm2; sink += calc::evaluateInfixPostfix(deep, dm1); sink += calc::evaluateTwoStack(deep, dm2);
+    std::cout << "Worst-Case Deep Nesting (depth=2000, ~10k tokens) | PF Aux: " << dm1.peak_aux_elements << " elems | TS Aux: " << dm2.peak_aux_elements << " elems\n";
+    // [Hinglish] Adversarial stress test: agar brackets 2000 level deep nested hon, toh Approach 2 bhi O(n) worst-case space tak grow karta hai.
     return 0;
 }

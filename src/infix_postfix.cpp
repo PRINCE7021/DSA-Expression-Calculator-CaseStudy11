@@ -5,11 +5,11 @@
 
 namespace calc {
 
-// Approach 1: Shunting Yard (Infix -> Postfix) + Postfix Stack Evaluation
 double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) {
     auto t0 = std::chrono::high_resolution_clock::now();
-    std::vector<Token> tokens = tokenize(expr); // Validate & tokenize input
+    std::vector<Token> tokens = tokenize(expr);
     auto a0 = std::chrono::high_resolution_clock::now();
+    // [Hinglish] Start timer (t0) leke string ko tokens mein convert kiya, phir a0 se core algorithm ka timer start kiya.
 
     std::vector<Token> postfix;
     postfix.reserve(tokens.size());
@@ -19,16 +19,17 @@ double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) {
         peakEl = std::max(peakEl, postfix.size() + n);
         peakBytes = std::max(peakBytes, postfix.size() * sizeof(Token) + b);
     };
+    // [Hinglish] Postfix output vector aur operator stack banaya; track() lambda har step par peak auxiliary memory record karta hai.
 
-    // Pass 1: Convert Infix tokens to Postfix (Reverse Polish Notation)
     for (const Token& t : tokens) {
         if (t.type == NUMBER) postfix.push_back(t);
         else if (t.type == LPAREN) opStack.push(t);
         else if (t.type == RPAREN) {
             while (opStack.top().type != LPAREN) { postfix.push_back(opStack.top()); opStack.pop(); }
-            opStack.pop(); // Discard '('
+            opStack.pop();
+        // [Hinglish] Pass 1 (Shunting Yard): Number seedha postfix mein jata hai, '(' barrier banta hai, aur ')' aane par '(' tak sab pop hota hai.
+
         } else {
-            // Left-associative: pop operators with >= precedence before pushing t
             while (!opStack.empty() && opStack.top().type == OPERATOR &&
                    precedence(opStack.top().op) >= precedence(t.op)) {
                 postfix.push_back(opStack.top()); opStack.pop();
@@ -36,13 +37,15 @@ double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) {
             opStack.push(t);
         }
         track(opStack.size(), opStack.size() * sizeof(Token));
+        // [Hinglish] Operator aane par '>=' rule (left-associativity) se equal ya higher precedence wale purane operators pehle postfix mein pop hote hain.
     }
+
     while (!opStack.empty()) {
         postfix.push_back(opStack.top()); opStack.pop();
         track(opStack.size(), opStack.size() * sizeof(Token));
     }
+    // [Hinglish] Tokens khatam hone ke baad opStack mein bache hue saare operators postfix ke end mein daal dete hain.
 
-    // Pass 2: Evaluate Postfix vector using a numeric operand stack
     std::stack<double> valStack;
     for (const Token& t : postfix) {
         if (t.type == NUMBER) valStack.push(t.value);
@@ -53,6 +56,7 @@ double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) {
         }
         track(valStack.size(), valStack.size() * sizeof(double));
     }
+    // [Hinglish] Pass 2 (Postfix Eval): Number push hota hai; operator aane par 2 operands (pehle rhs, phir lhs) pop karke result push karte hain.
 
     auto t1 = std::chrono::high_resolution_clock::now();
     m.algo_time_us = std::chrono::duration<double, std::micro>(t1 - a0).count();
@@ -60,6 +64,7 @@ double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) {
     m.peak_aux_elements = peakEl;
     m.peak_aux_bytes = peakBytes;
     return valStack.top();
+    // [Hinglish] End timer leke microseconds aur peak memory metrics struct mein save karte hain, aur final answer return karte hain.
 }
 
 }  // namespace calc

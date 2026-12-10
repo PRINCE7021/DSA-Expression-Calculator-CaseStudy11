@@ -152,7 +152,8 @@ DSA-Expression-Calculator-CaseStudy11/
 │   ├── Algorithm_Design_Document.md                      # Formal problem spec, pseudocode, invariants & proofs
 │   ├── Analytical_Report_Prince_Singh_150096725168.pdf   # 5-page strict monochrome academic report
 │   ├── DSA_Complete_Notes.md                             # Comprehensive Basic-to-Advanced C++11 DSA master guide
-│   └── Presentation_Prince_Singh_150096725168.pptx       # 4-slide academic viva deck with live links
+│   ├── Presentation_Prince_Singh_150096725168.pptx       # 4-slide visual viva deck with live links
+│   └── Viva_Prep_Guide.md                                # Individual viva Q&A + Hinglish code walkthrough
 ├── .gitignore
 └── README.md
 ```
@@ -211,22 +212,22 @@ All experiments below were compiled with `g++ -std=c++11 -O2 -Wall -Wextra` and 
 
 | Input Size (`N` Tokens) | Approach 1 Runtime (Total `us`) | Approach 2 Runtime (Total `us`) | Approach 1 Core Algo (`us`) | Approach 2 Core Algo (`us`) | Approach 1 Peak Memory | Approach 2 Peak Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **100** | 5.78 (±1.11) | 5.51 (±0.93) | 2.47 | 2.13 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
-| **500** | 23.18 (±3.87) | 22.36 (±5.67) | 9.98 | 9.17 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
-| **1,000** | 45.65 (±13.51) | 41.38 (±6.67) | 21.69 | 18.09 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
-| **5,000** | 158.27 (±31.45) | 145.91 (±26.32) | 75.09 | 64.22 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
-| **10,000** | 205.02 (±21.22) | 190.50 (±17.82) | 97.41 | 82.75 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
-| **50,000** | **887.02 (±25.37)** | **826.60 (±24.64)** | **426.25** | **365.13** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
+| **100** | 6.15 (±1.62) | 6.51 (±4.76) | 2.59 | 3.08 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
+| **500** | 33.27 (±44.72) | 23.62 (±3.98) | 15.51 | 10.28 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
+| **1,000** | 44.78 (±5.83) | 41.45 (±4.62) | 20.26 | 17.89 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
+| **5,000** | 158.14 (±30.90) | 146.51 (±26.82) | 74.19 | 64.17 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
+| **10,000** | 203.75 (±19.03) | 188.19 (±16.06) | 96.43 | 82.56 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
+| **50,000** | **879.92 (±23.04)** | **817.45 (±20.48)** | **422.08** | **361.75** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
 
 ### 6.3 Analytical Graphs & Interpretation
 
 ![Runtime Scalability Comparison](visuals/runtime_comparison.png)
 
-- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **887.02 us** vs. **826.60 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **426.25 us** (Approach 1) vs. **365.13 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~14% faster by avoiding the second pass.
+- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **879.92 us** vs. **817.45 us** at `N = 50,000`). Excluding the shared lexical scanner (~52–56% of total runtime), core stack evaluation takes **422.08 us** (Approach 1) vs. **361.75 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running ~14% faster by avoiding the second pass.
 
 ![Peak Auxiliary Memory Comparison](visuals/memory_comparison.png)
 
-- **Auxiliary Space Divergence ($O(n)$ vs. $O(\text{depth})$):** On a log-log scale, Approach 1 grows strictly linearly with input size (reaching **39,520.8 elements / ~1.26 MB** at `N = 50,000`) because it must materialize the entire postfix vector before Phase 2 starts. By contrast, Approach 2 reduces expressions eagerly whenever `prec(top) >= prec(curOp)`, keeping its combined `values + operators` stack size bounded by nesting depth (**15.0 to 30.5 elements / 59.0 B to 119.7 B**) — a **1,296× reduction in auxiliary elements**.
+- **Auxiliary Space Divergence ($O(n)$ vs. $O(\text{depth})$) & Worst-Case Stress Test:** On a log-log scale, Approach 1 grows strictly linearly with input size (reaching **39,520.8 elements / ~1.21 MB** at `N = 50,000`) because it must materialize the entire postfix vector before Phase 2 starts. By contrast, Approach 2 reduces expressions eagerly whenever `prec(top) >= prec(curOp)`, keeping its combined `values + operators` stack size bounded by nesting depth (**15.0 to 30.5 elements / 59.0 B to 119.7 B**) — a **1,296× reduction in auxiliary elements**. Under a pathological **2,000-level deep-nested stress test** (`~10k` tokens), Approach 2 also scales linearly to **2,003 elements** vs. Approach 1's **4,003 elements**, confirming the $O(n)$ worst-case bound.
 
 ---
 
@@ -262,6 +263,8 @@ python3 scripts/build_deliverables.py
 
 ## 8. Project Deliverables & Documentation Links
 
+- **Individual Viva Preparation Guide (Q&A + Hinglish Walkthrough):**  
+  [Viva Prep Guide](docs/Viva_Prep_Guide.md)
 - **Master C++11 DSA Study Guide (11 Modules — Foundations to DP & Graphs):**  
   [Complete DSA Notes (Basic to Advanced)](docs/DSA_Complete_Notes.md)
 - **Algorithm Design Document (Pseudocode, Invariants & Complexity Proofs):**  

@@ -2,7 +2,7 @@
 """
 Builds the final submission deliverables for Case Study No. 11:
   1. docs/Analytical_Report_Prince_Singh_150096725168.pdf (5-7 pages, strict monochrome)
-  2. docs/Presentation_Prince_Singh_150096725168.pptx (strictly 4 slides, academic layout)
+  2. docs/Presentation_Prince_Singh_150096725168.pptx (strictly 4 slides, rich visual deck)
 
 Reads real experimental data directly from:
   - data/test_results.csv
@@ -17,11 +17,10 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import inch, mm
+from reportlab.lib.units import mm
 from reportlab.platypus import (
     Image,
     KeepTogether,
-    PageBreak,
     Paragraph,
     Preformatted,
     SimpleDocTemplate,
@@ -55,16 +54,11 @@ def load_csv(path):
 # PART 1: STRICT MONOCHROME PDF REPORT (REPORTLAB)
 # ==============================================================================
 
-class NumberedCanvasMixin:
-    pass
-
-
 def draw_page_chrome(canvas, doc):
     canvas.saveState()
     page_num = canvas.getPageNumber()
     w, h = A4
 
-    # Header rule & text (skip heavy header on page 1 since cover block is there)
     if page_num > 1:
         canvas.setStrokeColor(colors.black)
         canvas.setLineWidth(0.5)
@@ -76,7 +70,6 @@ def draw_page_chrome(canvas, doc):
         canvas.drawRightString(w - 18 * mm, h - 12 * mm,
                                f"{STUDENT_NAME} ({ROLL_NO})")
 
-    # Footer rule & text on every page
     canvas.setStrokeColor(colors.black)
     canvas.setLineWidth(0.5)
     canvas.line(18 * mm, 13 * mm, w - 18 * mm, 13 * mm)
@@ -157,7 +150,6 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         textColor=colors.black, alignment=TA_CENTER, spaceBefore=2, spaceAfter=6
     )
 
-    # Pure monochrome table style: NO shaded/colored backgrounds, crisp thin black rules only.
     mono_grid_style = TableStyle([
         ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
         ("LINEBELOW", (0, 0), (-1, 0), 1.1, colors.black),
@@ -170,7 +162,6 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
 
     story = []
 
-    # --- COVER / HEADER BLOCK ---
     story.append(Paragraph(INSTITUTION.upper(), s_subtitle))
     story.append(Paragraph(
         "CASE STUDY NO. 11: EXPRESSION CALCULATOR<br/>Algorithmic Investigation &amp; Comparative Analysis",
@@ -212,8 +203,8 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         "<b>Numeric Domain &amp; Division:</b> All literals are parsed via std::strtod into IEEE 754 double-precision floats; '/' always performs floating-point division (e.g., 7 / 2 = 3.5).",
         "<b>Precedence &amp; Associativity:</b> Multiplication (*) and division (/) hold precedence 2; addition (+) and subtraction (-) hold precedence 1. All four operators are strictly left-associative, meaning ties at equal precedence pop/reduce the earlier operator first (e.g., 20 - 5 - 3 = 12 and 48 / 6 / 2 = 4).",
         "<b>Binary Grammar &amp; Parentheses:</b> Operators are strictly binary infix; parentheses '(' and ')' reset precedence context and override normal evaluation order. Implicit multiplication (e.g., 5(2+3)) is disallowed.",
-        "<b>Division-by-Zero Guard:</b> Both exact zero (rhs == 0.0) and floating-point cancellation near zero (|rhs| &lt; 1e-12, such as 0.1 + 0.2 - 0.3) raise MathError.",
-        "<b>Explicit Syntax &amp; Lexical Rejection:</b> Unbalanced '(' or ')', empty parentheses '()', empty/whitespace-only input, consecutive operators ('5 + * 3'), missing operands ('* 5 + 2', '5 +'), and invalid characters ('5 + a') throw structured exceptions with character positions.",
+        "<b>Division-by-Zero Guard:</b> Both exact zero (rhs == 0.0) and floating-point cancellation near zero (|rhs| &lt; 1e-12, such as 0.1 + 0.2 - 0.3) throw a Math Error.",
+        "<b>Explicit Syntax &amp; Lexical Rejection:</b> Unbalanced '(' or ')', empty parentheses '()', empty/whitespace-only input, consecutive operators ('5 + * 3'), missing operands ('* 5 + 2', '5 +'), and invalid characters ('5 + a') throw structured std::runtime_error diagnostics.",
     ]
     for a in assumptions:
         story.append(Paragraph(f"- {a}", s_bullet))
@@ -221,49 +212,47 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     # --- SECTION 2 ---
     story.append(Paragraph("2. Algorithmic Design &amp; Pseudocode", s_h1))
     story.append(Paragraph(
-        "Both investigated paradigms share an O(L) lexical scanner (tokenize) that converts L input characters into n "
-        "validated tokens (NUMBER, OPERATOR, LPAREN, RPAREN) and tracks an alternation state (expectOperand) to enforce "
-        "syntactic well-formedness in a single pass.",
+        "Both investigated paradigms share an O(L) lexical and syntactic scanner (tokenize) that converts L input "
+        "characters into n validated tokens (NUMBER, OPERATOR, LPAREN, RPAREN) and tracks an operand-expectation "
+        "state (needOpnd) plus parenthesis depth in a single pass.",
         s_body
     ))
 
     pf_pseudo = (
         "Phase 1 (Infix -> Postfix): for tok in tokens:\n"
-        "  NUMBER -> postfix.push(tok)\n"
-        "  '('    -> opStack.push(tok)\n"
-        "  ')'    -> pop opStack to postfix until '('; discard '(' (error if empty)\n"
+        "  NUMBER -> postfix.push(tok)  |  '(' -> opStack.push(tok)\n"
+        "  ')'    -> pop opStack to postfix until '('; discard '('\n"
         "  OP     -> while opStack.top is OP and prec(top) >= prec(OP): postfix.push(pop); opStack.push(OP)\n"
-        "Drain remaining opStack to postfix (error if '(' remains).\n"
+        "Drain remaining opStack to postfix.\n"
         "Phase 2 (Postfix Eval): for tok in postfix:\n"
-        "  NUMBER -> evalStack.push(tok.val) | OP -> rhs=pop, lhs=pop, push(applyOp(lhs, rhs, tok.op))"
+        "  NUMBER -> valStack.push(tok.val) | OP -> rhs=pop, lhs=pop, push(applyOp(lhs, rhs, tok.op))"
     )
     story.append(KeepTogether([
         Paragraph("2.1 Approach 1: Shunting Yard Infix-to-Postfix + Postfix Evaluation", s_h2),
         Paragraph(
             "Dijkstra's Shunting Yard algorithm decouples parsing from arithmetic execution across two sequential phases. "
             "Phase 1 emits numbers to a postfix vector and buffers operators/parentheses on opStack, popping while "
-            "prec(opStack.top) &gt;= prec(curOp). Phase 2 scans the postfix vector with a value stack (evalStack), popping "
-            "two operands per operator.",
+            "prec(opStack.top) &gt;= prec(curOp). Phase 2 scans the postfix vector with a value stack (valStack), popping "
+            "rhs then lhs per operator.",
             s_body
         ),
         Preformatted(pf_pseudo, s_code),
     ]))
 
     ts_pseudo = (
-        "ReduceTop(): op = operators.pop(); rhs = values.pop(); lhs = values.pop(); values.push(applyOp(lhs, rhs, op))\n"
+        "reduce(): op = ops.pop(); rhs = vals.pop(); lhs = vals.pop(); vals.push(applyOp(lhs, rhs, op))\n"
         "For tok in tokens:\n"
-        "  NUMBER -> values.push(tok.val) | '(' -> operators.push('(')\n"
-        "  ')'    -> while operators.top != '(': ReduceTop(); operators.pop() (error if empty)\n"
-        "  OP     -> while operators.top != '(' and prec(top) >= prec(OP): ReduceTop(); operators.push(OP)\n"
-        "Drain remaining operators with ReduceTop(); return values.top() (assert values.size == 1)."
+        "  NUMBER -> vals.push(tok.val) | '(' -> ops.push('(')\n"
+        "  ')'    -> while ops.top != '(': reduce(); ops.pop()\n"
+        "  OP     -> while ops.top != '(' and prec(top) >= prec(OP): reduce(); ops.push(OP)\n"
+        "Drain remaining ops with reduce(); return vals.top()."
     )
     story.append(KeepTogether([
         Paragraph("2.2 Approach 2: Dijkstra's Two-Stack Direct Evaluator", s_h2),
         Paragraph(
             "The Two-Stack algorithm eliminates the intermediate postfix array by performing immediate eager reductions "
-            "using two synchronized stacks: values (double) and operators (char). Whenever an operator of equal or lower "
-            "precedence arrives (or ')' closes a subexpression), ReduceTop() immediately pops one operator and two values "
-            "and pushes the computed sub-result.",
+            "using two synchronized stacks: vals (double) and ops (char). Whenever an operator of equal or lower "
+            "precedence arrives (or ')' closes a subexpression), reduce() pops one operator and two values on the fly.",
             s_body
         ),
         Preformatted(ts_pseudo, s_code),
@@ -272,13 +261,13 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(Paragraph(
         "<b>Correctness Invariants:</b> Inside each parenthesis frame on the operator stack, precedences are strictly "
         "increasing from bottom to top because ties and lower-precedence arrivals trigger eager pops. Consequently, at "
-        "most two operators coexist per frame. Moreover, Approach 2 preserves |values| = |binary_operators| + 1 after "
-        "every operand, guaranteeing a single final value at termination.",
+        "most two operators coexist per frame. Moreover, Approach 2 preserves |vals| = |binary_ops| + 1 after every "
+        "operand, guaranteeing a single final value at termination.",
         s_body
     ))
 
     # --- SECTION 3 ---
-    story.append(Paragraph("3. Time &amp; Space Complexity Comparison", s_h1))
+    story.append(Paragraph("3. Time, Space &amp; Implementation Complexity Comparison", s_h1))
     comp_data = [
         [Paragraph("Dimension", s_tbl_hdr),
          Paragraph("Approach 1: Infix-to-Postfix + Eval", s_tbl_hdr),
@@ -288,16 +277,19 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
          Paragraph("Theta(n) — 1 single online pass", s_tbl_cell)],
         [Paragraph("Worst-Case Auxiliary Space", s_tbl_cell),
          Paragraph("O(n) — always stores m &lt;= n postfix tokens", s_tbl_cell),
-         Paragraph("O(n) — e.g., n/3 nested '((...))' frames", s_tbl_cell)],
+         Paragraph("O(n) — e.g., depth=2,000 nested '((...))'", s_tbl_cell)],
         [Paragraph("Bounded-Nesting Space (depth d)", s_tbl_cell),
          Paragraph("Theta(n) — full postfix buffer still required", s_tbl_cell),
          Paragraph("O(d) — at most ~3(d+1) elements total", s_tbl_cell)],
+        [Paragraph("Implementation Complexity", s_tbl_cell),
+         Paragraph("Moderate (65 LOC, 2 loops + postfix vector)", s_tbl_cell),
+         Paragraph("Low (56 LOC, 1 loop + single reduce() helper)", s_tbl_cell)],
         [Paragraph("Intermediate Representation (IR)", s_tbl_cell),
          Paragraph("Produces reusable RPN/postfix stream", s_tbl_cell),
          Paragraph("None (transient evaluation only)", s_tbl_cell)],
         [Paragraph("Error Localization &amp; Short-Circuit", s_tbl_cell),
-         Paragraph("Syntax in Phase 1; MathError deferred to Phase 2", s_tbl_cell),
-         Paragraph("Both Syntax &amp; MathError caught immediately", s_tbl_cell)],
+         Paragraph("Syntax in tokenize(); Math Error in Pass 2", s_tbl_cell),
+         Paragraph("Syntax in tokenize(); Math Error immediately", s_tbl_cell)],
     ]
     comp_tbl = Table(comp_data, colWidths=[48 * mm, 63 * mm, 63 * mm])
     comp_tbl.setStyle(mono_grid_style)
@@ -318,12 +310,13 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         "<b>(b) Problematic Input Patterns, Edge Cases &amp; Test Plan Exposure:</b> "
         "Flat precedence chains ('20 - 5 - 3') expose broken right-associative tie-breaking if '&gt;' is used instead of "
         "'&gt;=' when popping operators. Floating-point cancellation ('25 / (0.1 + 0.2 - 0.3)') produces 5.55e-17 rather "
-        "than exact 0.0, defeating naive 'rhs == 0.0' checks. Deeply nested parentheses ('((((...))))') stress stack depth "
-        "to O(n), while consecutive operators ('5 + * 3'), empty parens ('()'), missing operators ('5 (2+3)'), and "
-        "trailing operators ('5 + 3 *') corrupt naive stack evaluators that lack an expectOperand state invariant. "
-        "Our 25-case validation suite isolates each pattern individually and asserts identical outcomes across both engines.",
+        "than exact 0.0, defeating naive 'rhs == 0.0' checks. Pathological deeply nested parentheses ('((((...))))') degrade "
+        "Approach 2 from O(depth) to O(n) stack space (empirically verified at depth=2,000: 2,003 elements), while "
+        "consecutive operators ('5 + * 3'), empty parens ('()'), missing operators ('5 (2+3)'), and trailing operators "
+        "('5 + 3 *') corrupt naive stack evaluators lacking our needOpnd state invariant. Our 25-case suite exposes every case.",
         s_body
     ))
+
     r100 = bench_rows[0]
     r50k = bench_rows[-1]
     pf_50k_tot = float(r50k["postfix_avg_total_us"])
@@ -353,8 +346,8 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     # --- SECTION 5 ---
     story.append(Paragraph("5. Experimental Validation Suite (25 Test Cases)", s_h1))
     story.append(Paragraph(
-        "All 25 test cases executed against compiled C++11 binaries (g++ -std=c++11 -O2) yielded <b>25/25 PASS</b> "
-        "with 100% agreement between Approach 1 and Approach 2 across valid outputs and exception categories.",
+        "All 25 test cases executed against compiled C++11 binaries (g++ -std=c++11 -O2 -Wall -Wextra -pedantic) yielded "
+        "<b>25/25 PASS</b> with 100% agreement between Approach 1 and Approach 2 across valid outputs and exception categories.",
         s_body
     ))
 
@@ -435,7 +428,6 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(bench_tbl)
     story.append(Spacer(1, 6))
 
-    # Embed both monochrome charts side-by-side or stacked cleanly
     chart_w = 158 * mm
     chart_h = 98 * mm
     story.append(KeepTogether([
@@ -450,8 +442,8 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(Paragraph("6.1 Observed Trends &amp; Limitations", s_h2))
     story.append(Paragraph(
         f"<b>Linear Time Parity:</b> As shown in Figure 1, both evaluators scale linearly at ~0.017 us/token end-to-end "
-        f"({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), with lexical tokenization accounting for ~49% of total latency and core stack evaluation "
-        f"taking {pf_50k_alg:.2f} vs. {ts_50k_alg:.2f} us. Approach 2 matches or slightly outperforms Approach 1 by avoiding the second pass.",
+        f"({pf_50k_tot:.2f} vs. {ts_50k_tot:.2f} us at N = 50,000), with lexical tokenization accounting for ~52-56% of total latency and core stack evaluation "
+        f"taking {pf_50k_alg:.2f} vs. {ts_50k_alg:.2f} us. Approach 2 outperforms Approach 1 by avoiding the second pass.",
         s_body
     ))
     story.append(Paragraph(
@@ -461,9 +453,9 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
         s_body
     ))
     story.append(Paragraph(
-        "<b>Limitations:</b> If an adversarial input nests parentheses O(n) levels deep (e.g., 15,000 unreduced opening "
-        "parentheses), Approach 2 also degrades to O(n) stack depth. Additionally, IEEE 754 double arithmetic exhibits "
-        "standard 53-bit significand precision limits and overflows to infinity beyond ~1.8e308.",
+        "<b>Limitations &amp; Adversarial Stress Result:</b> When tested on a worst-case 2,000-level deep-nested expression "
+        "(~10k tokens: '(((1+1)...)))'), Approach 2's auxiliary stack grew linearly to 2,003 elements vs. Approach 1's 4,003 "
+        "elements, confirming O(n) worst-case space for both. IEEE 754 double precision also limits significance to 53 bits.",
         s_body
     ))
 
@@ -504,8 +496,8 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
     story.append(Paragraph("7.2 Build &amp; Reproducibility Summary", s_h2))
     repro_items = [
         "<b>Compiler &amp; Flags:</b> g++ -std=c++11 -O2 -Wall -Wextra -pedantic (zero warnings across all translation units).",
-        "<b>Source Modules:</b> src/evaluator.hpp (tokenizer &amp; rules), src/infix_postfix.cpp, src/two_stack_direct.cpp, src/main_benchmark.cpp.",
-        "<b>Artifacts &amp; Repository:</b> Complete code, CSV telemetry, charts, design doc, and slides published at https://github.com/PRINCE7021/DSA-Expression-Calculator-CaseStudy11.",
+        "<b>Source Modules:</b> src/evaluator.hpp (70 LOC), src/infix_postfix.cpp (65 LOC), src/two_stack_direct.cpp (56 LOC), src/main_benchmark.cpp (85 LOC).",
+        "<b>Artifacts &amp; Repository:</b> Complete code, CSV telemetry, charts, design doc, viva guide, and slides at https://github.com/PRINCE7021/DSA-Expression-Calculator-CaseStudy11.",
     ]
     for item in repro_items:
         story.append(Paragraph(f"- {item}", s_bullet))
@@ -520,127 +512,224 @@ def build_pdf_report(base_dir, test_rows, bench_rows):
 
 
 # ==============================================================================
-# PART 2: 4-SLIDE ACADEMIC PRESENTATION (PYTHON-PPTX)
+# PART 2: REDESIGNED 4-SLIDE EXECUTIVE/ACADEMIC PRESENTATION (PYTHON-PPTX)
 # ==============================================================================
 
-def add_footer(slide, slide_num, total_slides=4):
-    dark = RGBColor(0x1F, 0x29, 0x37)
-    muted = RGBColor(0x4B, 0x55, 0x63)
-
-    line = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, Inches(0.5), Inches(7.02), Inches(12.333), Inches(0.015)
-    )
-    line.fill.solid()
-    line.fill.fore_color.rgb = dark
-    line.line.fill.background()
-
-    tb = slide.shapes.add_textbox(Inches(0.5), Inches(7.08), Inches(9.5), Inches(0.32))
-    tf = tb.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    p.text = f"{STUDENT_NAME}  |  Roll No: {ROLL_NO}  |  ITM Skills University  |  DSA-II Case Study No. 11"
-    p.font.name = "Calibri"
-    p.font.size = Pt(10)
-    p.font.color.rgb = muted
-
-    tb_r = slide.shapes.add_textbox(Inches(11.3), Inches(7.08), Inches(1.533), Inches(0.32))
-    p_r = tb_r.text_frame.paragraphs[0]
-    p_r.alignment = PP_ALIGN.RIGHT
-    p_r.text = f"Slide {slide_num} / {total_slides}"
-    p_r.font.name = "Calibri"
-    p_r.font.size = Pt(10)
-    p_r.font.bold = True
-    p_r.font.color.rgb = dark
+NAVY = RGBColor(0x0F, 0x17, 0x2A)
+SLATE_BG = RGBColor(0xF8, 0xFA, 0xFC)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+TEXT_DARK = RGBColor(0x1E, 0x29, 0x3B)
+TEXT_MUTED = RGBColor(0x47, 0x55, 0x69)
+BORDER_GRAY = RGBColor(0xCB, 0xD5, 0xE1)
+BLUE = RGBColor(0x25, 0x63, 0xEB)
+BLUE_LIGHT = RGBColor(0xEF, 0xF6, 0xFF)
+EMERALD = RGBColor(0x05, 0x96, 0x69)
+EMERALD_LIGHT = RGBColor(0xEC, 0xFD, 0xF5)
+AMBER = RGBColor(0xD9, 0x77, 0x06)
+AMBER_LIGHT = RGBColor(0xFF, 0xFB, 0xEB)
+VIOLET = RGBColor(0x7C, 0x3A, 0xED)
+RED = RGBColor(0xDC, 0x26, 0x26)
 
 
-def add_header_bar(slide, title_text, subtitle_text=""):
-    navy = RGBColor(0x11, 0x18, 0x27)
-    white = RGBColor(0xFF, 0xFF, 0xFF)
-    light_gray = RGBColor(0xD1, 0xD5, 0xDB)
+def set_slide_bg(slide, rgb):
+    bg = slide.background
+    fill = bg.fill
+    fill.solid()
+    fill.fore_color.rgb = rgb
 
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(1.05))
+
+def add_header(slide, title_txt, sub_txt, pill_txt="CASE STUDY NO. 11"):
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(1.02))
     bar.fill.solid()
-    bar.fill.fore_color.rgb = navy
+    bar.fill.fore_color.rgb = NAVY
     bar.line.fill.background()
 
-    tb = slide.shapes.add_textbox(Inches(0.5), Inches(0.14), Inches(12.333), Inches(0.8))
-    tf = tb.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    p.text = title_text
-    p.font.name = "Calibri"
-    p.font.size = Pt(24)
-    p.font.bold = True
-    p.font.color.rgb = white
+    # Accent stripe
+    stripe = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(1.02), Inches(13.333), Inches(0.04))
+    stripe.fill.solid()
+    stripe.fill.fore_color.rgb = BLUE
+    stripe.line.fill.background()
 
-    if subtitle_text:
-        p2 = tf.add_paragraph()
-        p2.text = subtitle_text
-        p2.font.name = "Calibri"
-        p2.font.size = Pt(12.5)
-        p2.font.color.rgb = light_gray
-
-
-def add_card(slide, left, top, width, height, heading, bullets, font_size=12.5):
-    border_col = RGBColor(0x37, 0x41, 0x51)
-    bg_col = RGBColor(0xF9, 0xFA, 0xFB)
-    head_col = RGBColor(0x11, 0x18, 0x27)
-    body_col = RGBColor(0x1F, 0x29, 0x37)
-
-    box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
-    box.fill.solid()
-    box.fill.fore_color.rgb = bg_col
-    box.line.color.rgb = border_col
-    box.line.width = Pt(1.0)
-
-    tb = slide.shapes.add_textbox(left + Inches(0.16), top + Inches(0.12), width - Inches(0.32), height - Inches(0.24))
+    tb = slide.shapes.add_textbox(Inches(0.48), Inches(0.12), Inches(9.5), Inches(0.82))
     tf = tb.text_frame
     tf.word_wrap = True
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    p1 = tf.paragraphs[0]
+    p1.text = title_txt
+    p1.font.name = "Calibri"
+    p1.font.size = Pt(23)
+    p1.font.bold = True
+    p1.font.color.rgb = WHITE
+    p2 = tf.add_paragraph()
+    p2.text = sub_txt
+    p2.font.name = "Calibri"
+    p2.font.size = Pt(11.5)
+    p2.font.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
 
-    p0 = tf.paragraphs[0]
-    p0.text = heading
-    p0.font.name = "Calibri"
-    p0.font.size = Pt(15)
-    p0.font.bold = True
-    p0.font.color.rgb = head_col
-    p0.space_after = Pt(6)
+    pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(10.35), Inches(0.28), Inches(2.50), Inches(0.46))
+    pill.fill.solid()
+    pill.fill.fore_color.rgb = BLUE
+    pill.line.fill.background()
+    ptf = pill.text_frame
+    ptf.margin_left = ptf.margin_right = ptf.margin_top = ptf.margin_bottom = 0
+    pp = ptf.paragraphs[0]
+    pp.alignment = PP_ALIGN.CENTER
+    pp.text = pill_txt
+    pp.font.name = "Calibri"
+    pp.font.size = Pt(11)
+    pp.font.bold = True
+    pp.font.color.rgb = WHITE
 
-    for b in bullets:
-        p = tf.add_paragraph()
-        p.text = f"•  {b}"
-        p.font.name = "Calibri"
-        p.font.size = Pt(font_size)
-        p.font.color.rgb = body_col
-        p.space_after = Pt(4.5)
+
+def add_footer(slide, slide_num, total=4):
+    line = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.48), Inches(7.04), Inches(12.373), Inches(0.015))
+    line.fill.solid()
+    line.fill.fore_color.rgb = BORDER_GRAY
+    line.line.fill.background()
+
+    tb = slide.shapes.add_textbox(Inches(0.48), Inches(7.10), Inches(9.8), Inches(0.30))
+    tf = tb.text_frame
+    tf.margin_left = tf.margin_top = 0
+    p = tf.paragraphs[0]
+    p.text = f"{STUDENT_NAME}  |  Roll No: {ROLL_NO}  |  B.Tech CSE (2025-29)  |  ITM Skills University"
+    p.font.name = "Calibri"
+    p.font.size = Pt(10)
+    p.font.color.rgb = TEXT_MUTED
+
+    tbr = slide.shapes.add_textbox(Inches(11.3), Inches(7.10), Inches(1.55), Inches(0.30))
+    pr = tbr.text_frame.paragraphs[0]
+    pr.alignment = PP_ALIGN.RIGHT
+    pr.text = f"Slide {slide_num} / {total}"
+    pr.font.name = "Calibri"
+    pr.font.size = Pt(10)
+    pr.font.bold = True
+    pr.font.color.rgb = NAVY
+
+
+def add_kpi_card(slide, left, top, width, height, big_val, label, accent_rgb):
+    card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
+    card.fill.solid()
+    card.fill.fore_color.rgb = WHITE
+    card.line.color.rgb = BORDER_GRAY
+    card.line.width = Pt(1.0)
+
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left + Inches(0.12), top + Inches(0.12), Inches(0.08), height - Inches(0.24))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = accent_rgb
+    bar.line.fill.background()
+
+    tb = slide.shapes.add_textbox(left + Inches(0.30), top + Inches(0.08), width - Inches(0.40), height - Inches(0.16))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    p1 = tf.paragraphs[0]
+    p1.text = big_val
+    p1.font.name = "Calibri"
+    p1.font.size = Pt(18.5)
+    p1.font.bold = True
+    p1.font.color.rgb = accent_rgb
+    p2 = tf.add_paragraph()
+    p2.text = label
+    p2.font.name = "Calibri"
+    p2.font.size = Pt(10.5)
+    p2.font.color.rgb = TEXT_MUTED
+
+
+def add_panel(slide, left, top, width, height, title, accent_rgb, bg_rgb=WHITE):
+    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
+    box.fill.solid()
+    box.fill.fore_color.rgb = bg_rgb
+    box.line.color.rgb = BORDER_GRAY
+    box.line.width = Pt(1.0)
+
+    top_bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left + Inches(0.08), top, width - Inches(0.16), Inches(0.06))
+    top_bar.fill.solid()
+    top_bar.fill.fore_color.rgb = accent_rgb
+    top_bar.line.fill.background()
+
+    tb = slide.shapes.add_textbox(left + Inches(0.20), top + Inches(0.14), width - Inches(0.40), Inches(0.38))
+    tf = tb.text_frame
+    tf.margin_left = tf.margin_top = 0
+    p = tf.paragraphs[0]
+    p.text = title
+    p.font.name = "Calibri"
+    p.font.size = Pt(14.5)
+    p.font.bold = True
+    p.font.color.rgb = NAVY
     return box
 
 
-def style_pptx_table(table, col_widths, font_size=10.5):
-    dark = RGBColor(0x11, 0x18, 0x27)
-    white = RGBColor(0xFF, 0xFF, 0xFF)
-    alt = RGBColor(0xF3, 0xF4, 0xF6)
-    text_col = RGBColor(0x11, 0x18, 0x27)
+def add_flow_node(slide, left, top, width, height, text, fill_rgb, text_rgb=WHITE, border_rgb=None):
+    node = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
+    node.fill.solid()
+    node.fill.fore_color.rgb = fill_rgb
+    if border_rgb:
+        node.line.color.rgb = border_rgb
+        node.line.width = Pt(1.0)
+    else:
+        node.line.fill.background()
+    tf = node.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Inches(0.05)
+    tf.margin_top = tf.margin_bottom = Inches(0.03)
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    p.text = text
+    p.font.name = "Calibri"
+    p.font.size = Pt(10.5)
+    p.font.bold = True
+    p.font.color.rgb = text_rgb
+    return node
 
-    for idx, w in enumerate(col_widths):
-        table.columns[idx].width = w
 
-    for r_idx, row in enumerate(table.rows):
-        for c_idx, cell in enumerate(row.cells):
+def add_arrow_label(slide, left, top, width=Inches(0.28), height=Inches(0.35), symbol="->"):
+    tb = slide.shapes.add_textbox(left, top, width, height)
+    tf = tb.text_frame
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    p.text = symbol
+    p.font.name = "Calibri"
+    p.font.size = Pt(13)
+    p.font.bold = True
+    p.font.color.rgb = TEXT_MUTED
+
+
+def add_bullets_box(slide, left, top, width, height, items, font_size=11.5):
+    tb = slide.shapes.add_textbox(left, top, width, height)
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    for idx, (lead, body) in enumerate(items):
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.space_after = Pt(5.5)
+        r1 = p.add_run()
+        r1.text = f"▸  {lead}: " if lead else "▸  "
+        r1.font.name = "Calibri"
+        r1.font.size = Pt(font_size)
+        r1.font.bold = True
+        r1.font.color.rgb = NAVY
+        r2 = p.add_run()
+        r2.text = body
+        r2.font.name = "Calibri"
+        r2.font.size = Pt(font_size)
+        r2.font.color.rgb = TEXT_DARK
+
+
+def style_table(table, col_widths, font_size=10):
+    for i, w in enumerate(col_widths):
+        table.columns[i].width = w
+    for r_i, row in enumerate(table.rows):
+        for c_i, cell in enumerate(row.cells):
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             cell.fill.solid()
-            if r_idx == 0:
-                cell.fill.fore_color.rgb = dark
-            elif r_idx % 2 == 1:
-                cell.fill.fore_color.rgb = white
-            else:
-                cell.fill.fore_color.rgb = alt
+            cell.fill.fore_color.rgb = NAVY if r_i == 0 else (WHITE if r_i % 2 == 1 else RGBColor(0xF1, 0xF5, 0xF9))
             for p in cell.text_frame.paragraphs:
                 p.font.name = "Calibri"
                 p.font.size = Pt(font_size)
-                p.font.bold = (r_idx == 0)
-                p.font.color.rgb = white if r_idx == 0 else text_col
-                p.alignment = PP_ALIGN.CENTER if (r_idx == 0 or c_idx > 0) else PP_ALIGN.LEFT
+                p.font.bold = (r_i == 0 or c_i == 0)
+                p.font.color.rgb = WHITE if r_i == 0 else TEXT_DARK
+                p.alignment = PP_ALIGN.CENTER if (r_i == 0 or c_i > 0) else PP_ALIGN.LEFT
 
 
 def build_pptx_presentation(base_dir, bench_rows):
@@ -648,137 +737,176 @@ def build_pptx_presentation(base_dir, bench_rows):
     runtime_img = os.path.join(base_dir, "visuals", "runtime_comparison.png")
     memory_img = os.path.join(base_dir, "visuals", "memory_comparison.png")
 
+    r50k = bench_rows[-1]
+    pf_tot = float(r50k["postfix_avg_total_us"])
+    ts_tot = float(r50k["twostack_avg_total_us"])
+    pf_alg = float(r50k["postfix_avg_algo_us"])
+    ts_alg = float(r50k["twostack_avg_algo_us"])
+    pf_el = float(r50k["postfix_avg_aux_elems"])
+    ts_el = float(r50k["twostack_avg_aux_elems"])
+    ratio_el = int(round(pf_el / ts_el))
+
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
     blank = prs.slide_layouts[6]
 
-    # ------------------------------------------------------------------
-    # SLIDE 1: Title, Student Info, Scenario & Assumptions
-    # ------------------------------------------------------------------
+    # ==========================================================================
+    # SLIDE 1: SCENARIO, PROBLEM, VISUAL STACK ANATOMY & ASSUMPTIONS
+    # ==========================================================================
     s1 = prs.slides.add_slide(blank)
-    add_header_bar(
+    set_slide_bg(s1, SLATE_BG)
+    add_header(
         s1,
-        "Case Study No. 11: Expression Calculator",
-        "Stacks & Expression Parsing — Algorithmic Investigation & Comparative Analysis"
+        "Expression Calculator — Stacks & Expression Parsing",
+        "Algorithmic Investigation & Comparative Analysis  |  Data Structures & Algorithm II (Sem III : Sprint II)",
+        "CASE STUDY NO. 11"
     )
 
-    # Student banner
-    info_box = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.5), Inches(1.22), Inches(12.333), Inches(0.85))
-    info_box.fill.solid()
-    info_box.fill.fore_color.rgb = RGBColor(0xEE, 0xF2, 0xFF)
-    info_box.line.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
-    info_box.line.width = Pt(1.2)
-    tf_info = info_box.text_frame
-    tf_info.word_wrap = True
-    p_i1 = tf_info.paragraphs[0]
-    p_i1.text = f"Student: {STUDENT_NAME}   |   Roll No: {ROLL_NO}   |   {PROGRAM}"
-    p_i1.font.name = "Calibri"
-    p_i1.font.size = Pt(15)
-    p_i1.font.bold = True
-    p_i1.font.color.rgb = RGBColor(0x11, 0x18, 0x27)
-    p_i2 = tf_info.add_paragraph()
-    p_i2.text = f"{INSTITUTION}   |   {COURSE}"
-    p_i2.font.name = "Calibri"
-    p_i2.font.size = Pt(12)
-    p_i2.font.color.rgb = RGBColor(0x37, 0x41, 0x51)
+    # Student banner pill
+    id_bar = s1.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.48), Inches(1.16), Inches(12.373), Inches(0.50))
+    id_bar.fill.solid()
+    id_bar.fill.fore_color.rgb = BLUE_LIGHT
+    id_bar.line.color.rgb = BLUE
+    id_bar.line.width = Pt(1.0)
+    p_id = id_bar.text_frame.paragraphs[0]
+    p_id.alignment = PP_ALIGN.CENTER
+    p_id.text = f"Student: {STUDENT_NAME}   |   Roll No: {ROLL_NO}   |   {PROGRAM}   |   ITM Skills University, Navi Mumbai"
+    p_id.font.name = "Calibri"
+    p_id.font.size = Pt(12.5)
+    p_id.font.bold = True
+    p_id.font.color.rgb = NAVY
 
-    add_card(
-        s1, Inches(0.5), Inches(2.25), Inches(6.0), Inches(4.55),
-        "Problem Statement & Scenario Drivers",
-        [
-            "Evaluate arbitrary infix arithmetic expressions without built-in eval() or external parser libraries.",
-            "Support +, -, *, /, multi-digit integers, IEEE-754 decimals, deeply nested parentheses ((...)), and arbitrary whitespace.",
-            "Why Stacks? Parentheses and operator precedence follow strict LIFO nesting: most recent '(' and highest-precedence operators resolve first.",
-            "Submission Focus: Rigorous C++11 implementation, 25-case edge validation, and O(n) scalability benchmarks (N = 100 to 50,000 tokens).",
-        ],
-        font_size=13
-    )
+    # 4 Hero KPI cards
+    add_kpi_card(s1, Inches(0.48), Inches(1.80), Inches(2.92), Inches(0.76), "0 Built-in eval()", "100% From-Scratch C++11", BLUE)
+    add_kpi_card(s1, Inches(3.63), Inches(1.80), Inches(2.92), Inches(0.76), "+  -  *  /  (( ))", "Precedence, Decimals & Spaces", VIOLET)
+    add_kpi_card(s1, Inches(6.78), Inches(1.80), Inches(2.92), Inches(0.76), "25 / 25 PASS", "100% Parity Across Edge Cases", EMERALD)
+    add_kpi_card(s1, Inches(9.93), Inches(1.80), Inches(2.92), Inches(0.76), "N = 100 -> 50k", "50-Run std::chrono Benchmarks", AMBER)
 
-    add_card(
-        s1, Inches(6.833), Inches(2.25), Inches(6.0), Inches(4.55),
-        "Explicit Assumptions & Error Rules",
-        [
-            "Precedence: (*, /) = Level 2  >  (+, -) = Level 1  >  '(' = Level 0 barrier.",
-            "Left-to-Right Associativity: Ties pop/reduce eagerly (20 - 5 - 3 = 12; 48 / 6 / 2 = 4).",
-            "Floating-Point Division: All numbers parsed as double; 7 / 2 = 3.5.",
-            "Binary Operator Grammar: +, -, *, / require left & right operands; implicit multiplication rejected.",
-            "Zero Guard: |divisor| < 1e-12 triggers MathError (catches 10/0, 10/(5-2-3), and 0.1+0.2-0.3).",
-            "Syntax/Lexical Checks: Unbalanced parens, '()', consecutive ops, missing operands, invalid chars.",
-        ],
-        font_size=12.5
-    )
+    # Left visual panel: Why Stacks?
+    add_panel(s1, Inches(0.48), Inches(2.74), Inches(6.05), Inches(4.14),
+              "Why Stacks? Visual LIFO Anatomy of  2 + 3 * ( 4 - 1 )", BLUE)
+    # 4-step visual evaluation flow inside left panel
+    add_flow_node(s1, Inches(0.72), Inches(3.38), Inches(1.25), Inches(0.72), "1. Scan Infix\n2 + 3*(4-1)", BLUE_LIGHT, NAVY, BLUE)
+    add_arrow_label(s1, Inches(1.98), Inches(3.56), Inches(0.24), Inches(0.32), "->")
+    add_flow_node(s1, Inches(2.22), Inches(3.38), Inches(1.25), Inches(0.72), "2. Inner '()'\n4 - 1 = 3", VIOLET, WHITE)
+    add_arrow_label(s1, Inches(3.48), Inches(3.56), Inches(0.24), Inches(0.32), "->")
+    add_flow_node(s1, Inches(3.72), Inches(3.38), Inches(1.25), Inches(0.72), "3. High Prec\n3 * 3 = 9", BLUE, WHITE)
+    add_arrow_label(s1, Inches(4.98), Inches(3.56), Inches(0.24), Inches(0.32), "->")
+    add_flow_node(s1, Inches(5.22), Inches(3.38), Inches(1.08), Inches(0.72), "4. Final '+'\n2 + 9 = 11", EMERALD, WHITE)
+
+    add_bullets_box(s1, Inches(0.72), Inches(4.32), Inches(5.58), Inches(2.40), [
+        ("LIFO Nesting Rule", "Most recently opened '(' closes first; arrays/queues alone cannot track arbitrary nesting depth."),
+        ("Deferred Evaluation", "Lower-precedence operators (+, -) wait on stack until higher-precedence (*, /) subtrees finish."),
+        ("Submission Focus", "Evidence-based algorithmic & complexity investigation rather than a standalone GUI product."),
+    ], font_size=11.5)
+
+    # Right visual panel: Assumptions & Error Rules
+    add_panel(s1, Inches(6.80), Inches(2.74), Inches(6.05), Inches(4.14),
+              "Pre-Implementation Assumptions & Defensive Guards", EMERALD)
+    add_bullets_box(s1, Inches(7.02), Inches(3.36), Inches(5.60), Inches(3.38), [
+        ("Precedence Ladder", "Level 2 (*, /)  >  Level 1 (+, -)  >  Level 0 '(' delimiter."),
+        ("Left Associativity", "Equal-precedence ties pop/reduce eagerly (>=): 20 - 5 - 3 = 12, 48 / 6 / 2 = 4."),
+        ("Floating-Point Math", "IEEE-754 double via std::strtod; '/' always yields real division (7 / 2 = 3.5)."),
+        ("Binary Operators", "+, -, *, / strictly take 2 operands; implicit multiplication like 5(2+3) is rejected."),
+        ("Division-by-Zero Guard", "|rhs| < 1e-12 catches literal 10/0, computed 10/(5-2-3), and 0.1+0.2-0.3."),
+        ("Syntax State Machine", "needOpnd flag catches empty '()', unbalanced parens, '5+*3', '*5+2', and '5+a'."),
+    ], font_size=11.2)
     add_footer(s1, 1)
 
-    # ------------------------------------------------------------------
-    # SLIDE 2: Two Approaches & Complexity Comparison
-    # ------------------------------------------------------------------
+    # ==========================================================================
+    # SLIDE 2: TWO APPROACHES (PIPELINES) & COMPLEXITY COMPARISON
+    # ==========================================================================
     s2 = prs.slides.add_slide(blank)
-    add_header_bar(
+    set_slide_bg(s2, SLATE_BG)
+    add_header(
         s2,
-        "Two Stack-Based Parsing Approaches & Complexity Analysis",
-        "Shunting Yard Infix-to-Postfix Conversion vs. Dijkstra's Two-Stack Direct Evaluation"
+        "Two Stack Architectures & Complexity Showdown",
+        "Shunting Yard Infix-to-Postfix (2-Pass)  vs.  Dijkstra's Two-Stack Direct Evaluator (1-Pass)",
+        "DESIGN & COMPLEXITY"
     )
 
-    add_card(
-        s2, Inches(0.5), Inches(1.25), Inches(6.0), Inches(2.65),
-        "Approach 1: Shunting Yard + Postfix Eval (Two-Phase)",
-        [
-            "Phase 1: Converts infix tokens -> postfix vector<Token> using an operator stack (opStack).",
-            "Phase 2: Evaluates postfix tokens linearly using a numeric stack (evalStack).",
-            "Invariant: Within each '(' frame, operator precedences strictly increase.",
-            "Strength: Produces reusable RPN buffer; Trade-off: Always allocates Theta(n) postfix vector.",
-        ],
-        font_size=12
-    )
+    # Left Card: Approach 1 Pipeline
+    add_panel(s2, Inches(0.48), Inches(1.22), Inches(6.05), Inches(2.58),
+              "Approach 1: Shunting Yard + Postfix Eval (2 Passes)", BLUE)
+    add_flow_node(s2, Inches(0.68), Inches(1.80), Inches(1.12), Inches(0.56), "Infix\nTokens", BLUE_LIGHT, NAVY, BLUE)
+    add_arrow_label(s2, Inches(1.81), Inches(1.90), Inches(0.22), Inches(0.32))
+    add_flow_node(s2, Inches(2.04), Inches(1.80), Inches(1.18), Inches(0.56), "opStack\n(Pass 1)", BLUE, WHITE)
+    add_arrow_label(s2, Inches(3.23), Inches(1.90), Inches(0.22), Inches(0.32))
+    add_flow_node(s2, Inches(3.46), Inches(1.80), Inches(1.20), Inches(0.56), "Postfix\nVector", NAVY, WHITE)
+    add_arrow_label(s2, Inches(4.67), Inches(1.90), Inches(0.22), Inches(0.32))
+    add_flow_node(s2, Inches(4.90), Inches(1.80), Inches(1.42), Inches(0.56), "valStack\n(Pass 2)->Ans", BLUE, WHITE)
+    add_bullets_box(s2, Inches(0.68), Inches(2.52), Inches(5.65), Inches(1.18), [
+        ("Reusable IR", "Produces RPN stream (3 4 + 2 *) ideal for repeated formula evaluation."),
+        ("Memory Cost", "Must materialize ~0.79n postfix tokens before Pass 2 begins (Theta(n) buffer)."),
+    ], font_size=10.8)
 
-    add_card(
-        s2, Inches(6.833), Inches(1.25), Inches(6.0), Inches(2.65),
-        "Approach 2: Dijkstra's Two-Stack Direct (Single-Pass)",
-        [
-            "Maintains synchronized values (double) and operators (char) stacks in one pass.",
-            "Eagerly executes ReduceTop() whenever prec(top) >= prec(curOp) or upon ')'.",
-            "Invariant: |values| = |binary_operators| + 1 after every operand; max 2 pending ops/frame.",
-            "Strength: O(depth) memory for bounded nesting & immediate MathError detection.",
-        ],
-        font_size=12
-    )
+    # Right Card: Approach 2 Pipeline (Winner)
+    add_panel(s2, Inches(6.80), Inches(1.22), Inches(6.05), Inches(2.58),
+              "Approach 2: Two-Stack Direct Evaluator (1 Pass)", EMERALD, bg_rgb=EMERALD_LIGHT)
+    win_pill = s2.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(11.15), Inches(1.32), Inches(1.52), Inches(0.28))
+    win_pill.fill.solid()
+    win_pill.fill.fore_color.rgb = EMERALD
+    win_pill.line.fill.background()
+    wp = win_pill.text_frame.paragraphs[0]
+    wp.alignment = PP_ALIGN.CENTER
+    wp.text = "RECOMMENDED"
+    wp.font.name = "Calibri"
+    wp.font.size = Pt(9)
+    wp.font.bold = True
+    wp.font.color.rgb = WHITE
 
-    tbl_shape2 = s2.shapes.add_table(6, 3, Inches(0.5), Inches(4.12), Inches(12.333), Inches(2.72))
+    add_flow_node(s2, Inches(7.02), Inches(1.80), Inches(1.38), Inches(0.56), "Infix\nTokens", WHITE, NAVY, EMERALD)
+    add_arrow_label(s2, Inches(8.42), Inches(1.90), Inches(0.28), Inches(0.32))
+    add_flow_node(s2, Inches(8.72), Inches(1.80), Inches(2.35), Inches(0.56), "vals + ops Stacks\nEager reduce() on the fly", EMERALD, WHITE)
+    add_arrow_label(s2, Inches(11.09), Inches(1.90), Inches(0.28), Inches(0.32))
+    add_flow_node(s2, Inches(11.39), Inches(1.80), Inches(1.24), Inches(0.56), "Direct\nResult", NAVY, WHITE)
+    add_bullets_box(s2, Inches(7.02), Inches(2.52), Inches(5.65), Inches(1.18), [
+        ("Key Invariants", "|vals| = |binary_ops| + 1; max 2 pending ops per '(' frame (strictly increasing prec)."),
+        ("Efficiency", "Zero postfix vector allocation; fits inside L1 cache with O(depth) space."),
+    ], font_size=10.8)
+
+    # Bottom 7x3 Comparison Table
+    tbl_shape2 = s2.shapes.add_table(7, 3, Inches(0.48), Inches(3.96), Inches(12.373), Inches(2.92))
     t2 = tbl_shape2.table
-    headers2 = ["Complexity / Design Metric", "Approach 1: Infix -> Postfix + Eval", "Approach 2: Two-Stack Direct"]
+    headers2 = ["Comparison Criterion", "Approach 1: Shunting Yard + Postfix Eval", "Approach 2: Two-Stack Direct Evaluator"]
     rows2 = [
-        ["Time Complexity (All Cases)", "Theta(n) — Two passes over token stream", "Theta(n) — Single online pass"],
-        ["Worst-Case Auxiliary Space", "O(n) — Full postfix vector (m <= n)", "O(n) — Deeply nested ((...)) only"],
-        ["Bounded-Nesting Space (depth d)", "Theta(n) — Still materializes m ~ 0.79n tokens", "O(d) — Bounded by ~3(d + 1) elements"],
-        ["Intermediate Representation", "Yes — Reusable Postfix (RPN) token list", "No — Evaluates transiently on the fly"],
-        ["Error Detection Timing", "Syntax in Phase 1; Div-by-Zero in Phase 2", "Syntax & Div-by-Zero caught immediately"],
+        ["Time Complexity (All Cases)", "Theta(n) — 2 sequential linear passes", "Theta(n) — 1 single online pass"],
+        ["Worst-Case Auxiliary Space", "O(n) — Full postfix vector (m <= n)", "O(n) — Only on pathological deep '((...))'"],
+        ["Bounded-Nesting Space (depth d)", "Theta(n) — Always buffers m ~ 0.79n tokens", "O(d) — Bounded by ~3(d + 1) elements"],
+        ["Implementation Complexity", "Moderate (65 LOC, 2 loops + vector IR)", "Low (56 LOC, 1 loop + reduce() helper)"],
+        ["Intermediate Representation (IR)", "Yes — Reusable Postfix (RPN) token list", "No — Transient evaluation only"],
+        ["Error Detection Timing", "Syntax in tokenize(); Math Error in Pass 2", "Syntax in tokenize(); Math Error immediately"],
     ]
     for c, h in enumerate(headers2):
         t2.cell(0, c).text = h
-    for r_i, r_vals in enumerate(rows2, start=1):
-        for c, val in enumerate(r_vals):
+    for r_i, rv in enumerate(rows2, start=1):
+        for c, val in enumerate(rv):
             t2.cell(r_i, c).text = val
-    style_pptx_table(t2, [Inches(3.333), Inches(4.5), Inches(4.5)], font_size=11)
+    style_table(t2, [Inches(3.473), Inches(4.45), Inches(4.45)], font_size=10.5)
     add_footer(s2, 2)
 
-    # ------------------------------------------------------------------
-    # SLIDE 3: Validation Summary & Benchmark Results (Table + Graphs)
-    # ------------------------------------------------------------------
+    # ==========================================================================
+    # SLIDE 3: VALIDATION EVIDENCE, BENCHMARK DATA & ANALYTICAL CHARTS
+    # ==========================================================================
     s3 = prs.slides.add_slide(blank)
-    add_header_bar(
+    set_slide_bg(s3, SLATE_BG)
+    add_header(
         s3,
         "Experimental Validation & Scalability Benchmarks",
-        "25/25 Validation Cases Passed (100% Parity)  |  50-Iteration Benchmarks (g++ -std=c++11 -O2)"
+        "g++ -std=c++11 -O2 -Wall -Wextra -pedantic  |  50-Iteration Mean (std::chrono)  |  Seed = 42",
+        "EMPIRICAL RESULTS"
     )
 
-    # Compact benchmark table across top
-    tbl_shape3 = s3.shapes.add_table(7, 7, Inches(0.5), Inches(1.18), Inches(12.333), Inches(2.25))
+    add_kpi_card(s3, Inches(0.48), Inches(1.16), Inches(2.92), Inches(0.68), "25 / 25 PASS", "100% Parity Across Both Engines", EMERALD)
+    add_kpi_card(s3, Inches(3.63), Inches(1.16), Inches(2.92), Inches(0.68), f"{ts_tot:.1f} vs {pf_tot:.1f} us", "End-to-End Latency @ N=50k", BLUE)
+    add_kpi_card(s3, Inches(6.78), Inches(1.16), Inches(2.92), Inches(0.68), f"{ratio_el:,}x Less Mem", f"{ts_el:.1f} vs {pf_el:,.1f} Aux Elems @ 50k", EMERALD)
+    add_kpi_card(s3, Inches(9.93), Inches(1.16), Inches(2.92), Inches(0.68), "4,003 vs 2,003", "Stress Depth=2000 Aux Elems", AMBER)
+
+    # Left top: Benchmark Table
+    tbl_shape3 = s3.shapes.add_table(7, 5, Inches(0.48), Inches(1.96), Inches(5.32), Inches(2.68))
     t3 = tbl_shape3.table
-    headers3 = [
-        "Tokens (N)", "PF Total (us)", "TS Total (us)",
-        "PF Algo (us)", "TS Algo (us)", "PF Aux Elems", "TS Aux Elems"
-    ]
+    headers3 = ["Tokens N", "PF (us)", "TS (us)", "PF Elems", "TS Elems"]
     for c, h in enumerate(headers3):
         t3.cell(0, c).text = h
     for r_i, r in enumerate(bench_rows, start=1):
@@ -786,100 +914,123 @@ def build_pptx_presentation(base_dir, bench_rows):
             f"{int(r['target_tokens']):,}",
             f"{float(r['postfix_avg_total_us']):.2f}",
             f"{float(r['twostack_avg_total_us']):.2f}",
-            f"{float(r['postfix_avg_algo_us']):.2f}",
-            f"{float(r['twostack_avg_algo_us']):.2f}",
             f"{float(r['postfix_avg_aux_elems']):,.1f}",
             f"{float(r['twostack_avg_aux_elems']):.1f}",
         ]
         for c, v in enumerate(vals):
             t3.cell(r_i, c).text = v
-    style_pptx_table(t3, [Inches(1.5), Inches(1.8), Inches(1.8), Inches(1.8), Inches(1.8), Inches(1.85), Inches(1.783)], font_size=10.5)
+    style_table(t3, [Inches(1.05), Inches(1.02), Inches(1.02), Inches(1.15), Inches(1.08)], font_size=10)
 
-    # Both benchmark charts side by side
-    s3.shapes.add_picture(runtime_img, Inches(0.5), Inches(3.55), width=Inches(5.95), height=Inches(3.40))
-    s3.shapes.add_picture(memory_img, Inches(6.883), Inches(3.55), width=Inches(5.95), height=Inches(3.40))
+    # Left bottom: Validation coverage card
+    add_panel(s3, Inches(0.48), Inches(4.78), Inches(5.32), Inches(2.12),
+              "25-Case Validation Coverage (test_results.csv)", EMERALD)
+    add_bullets_box(s3, Inches(0.68), Inches(5.26), Inches(4.95), Inches(1.56), [
+        ("Precedence & Assoc", "#1-#8: 20-5-3=12, 48/6/2=4, 7/2+1/4=3.75"),
+        ("Boundaries & Spaces", "#9-#13: '42', '(((7.5)))', tabs/newlines, 14-op chain"),
+        ("Div-by-Zero (3x)", "#14-#16: 10/0, 10/(5-2-3), 25/(0.1+0.2-0.3)"),
+        ("Malformed Inputs", "#17-#25: '()', '((2+3)', '5+*3', '*5+2', '5(2+3)', '5+a'"),
+    ], font_size=10.2)
+
+    # Right top: Runtime chart + callout box
+    f1_bg = s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5.96), Inches(1.96), Inches(3.84), Inches(2.40))
+    f1_bg.fill.solid(); f1_bg.fill.fore_color.rgb = WHITE; f1_bg.line.color.rgb = BORDER_GRAY
+    s3.shapes.add_picture(runtime_img, Inches(5.96), Inches(1.96), width=Inches(3.84), height=Inches(2.40))
+
+    add_panel(s3, Inches(9.92), Inches(1.96), Inches(2.93), Inches(2.40), "Runtime Trend", BLUE)
+    add_bullets_box(s3, Inches(10.06), Inches(2.46), Inches(2.65), Inches(1.80), [
+        ("Linear Theta(n)", "~0.017 us/token for both."),
+        ("Core Algo Speed", f"TS {ts_alg:.1f} vs PF {pf_alg:.1f} us (~14% faster at 50k)."),
+        ("Tokenizer Share", "~52-56% of total time."),
+    ], font_size=10.0)
+
+    # Right bottom: Memory chart + callout box
+    f2_bg = s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5.96), Inches(4.50), Inches(3.84), Inches(2.40))
+    f2_bg.fill.solid(); f2_bg.fill.fore_color.rgb = WHITE; f2_bg.line.color.rgb = BORDER_GRAY
+    s3.shapes.add_picture(memory_img, Inches(5.96), Inches(4.50), width=Inches(3.84), height=Inches(2.40))
+
+    add_panel(s3, Inches(9.92), Inches(4.50), Inches(2.93), Inches(2.40), "Memory Divergence", EMERALD)
+    add_bullets_box(s3, Inches(10.06), Inches(5.00), Inches(2.65), Inches(1.80), [
+        ("Approach 1", f"Linear O(n) -> {pf_el:,.0f} elems (1.21 MB)."),
+        ("Approach 2", f"Flat O(depth) -> {ts_el:.1f} elems (119.7 B)."),
+        ("Savings", f"{ratio_el:,}x fewer auxiliary elements!"),
+    ], font_size=10.0)
     add_footer(s3, 3)
 
-    # ------------------------------------------------------------------
-    # SLIDE 4: Edge Cases, Trade-offs, Conclusion & Hyperlinks
-    # ------------------------------------------------------------------
+    # ==========================================================================
+    # SLIDE 4: EDGE CASES, TRADE-OFFS, VERDICT & LIVE HYPERLINKS
+    # ==========================================================================
     s4 = prs.slides.add_slide(blank)
-    add_header_bar(
+    set_slide_bg(s4, SLATE_BG)
+    add_header(
         s4,
-        "Edge-Case Behavior, Trade-offs, Conclusion & Deliverables",
-        "Evidence-Based Engineering Recommendation & GitHub Repository Links"
+        "Edge-Case Traps, Trade-Offs & Engineering Verdict",
+        "Scenario-Specific Synthesis  |  Complete Project Deliverables & Live GitHub Hyperlinks",
+        "CONCLUSION & LINKS"
     )
 
-    pf_50k_tot = float(bench_rows[-1]["postfix_avg_total_us"])
-    ts_50k_tot = float(bench_rows[-1]["twostack_avg_total_us"])
-    pf_50k_el = float(bench_rows[-1]["postfix_avg_aux_elems"])
-    ts_50k_el = float(bench_rows[-1]["twostack_avg_aux_elems"])
-    ratio_el = int(round(pf_50k_el / ts_50k_el))
+    add_panel(s4, Inches(0.48), Inches(1.22), Inches(6.05), Inches(3.32),
+              "Edge Cases & Poor-Performance Input Patterns", AMBER)
+    add_bullets_box(s4, Inches(0.70), Inches(1.74), Inches(5.62), Inches(2.70), [
+        ("Tie-Breaking Bug", "20 - 5 - 3 becomes 18 if '>' is used instead of '>='; test #3 & #4 verify left-associativity."),
+        ("Float Cancellation", "25 / (0.1 + 0.2 - 0.3) leaves ~5.55e-17; |b| < 1e-12 prevents silent inf output."),
+        ("Syntax Corruptors", "5 + * 3, (), * 5 + 2, and 5 (2 + 3) crash naive stack parsers; caught in tokenize()."),
+        ("Worst-Case Space", "Pathological 2,000-level deep '((...))' forces Two-Stack to 2,003 elems (O(n) bound)."),
+    ], font_size=11.0)
 
-    add_card(
-        s4, Inches(0.5), Inches(1.22), Inches(6.0), Inches(3.25),
-        "Edge-Case Exposure & Trade-Offs",
-        [
-            "Associativity Chains (20 - 5 - 3 = 12): Verified '>=' pop tie-breaking prevents right-associative bugs.",
-            "Near-Zero Denominator (25 / (0.1 + 0.2 - 0.3)): Epsilon < 1e-12 catches IEEE-754 cancellation.",
-            "Malformed Syntax: Alternating operand/operator state detects '5 + * 3', '* 5 + 2', '5 +', '()', '5 (2+3)'.",
-            f"Trade-off: Approach 2 saves {ratio_el:,}x auxiliary elements ({ts_50k_el:.1f} vs {pf_50k_el:,.0f} at 50k) without RPN IR.",
-        ],
-        font_size=12
-    )
+    add_panel(s4, Inches(6.80), Inches(1.22), Inches(6.05), Inches(3.32),
+              "Final Recommendation & Architectural Trade-Offs", EMERALD, bg_rgb=EMERALD_LIGHT)
+    add_bullets_box(s4, Inches(7.02), Inches(1.74), Inches(5.62), Inches(2.70), [
+        ("Recommended Engine", f"Dijkstra's Two-Stack Direct Evaluator — {ratio_el:,}x less memory ({ts_el:.1f} vs {pf_el:,.0f} elems) & faster ({ts_tot:.1f} vs {pf_tot:.1f} us)."),
+        ("Why It Wins", "Single pass, simplest code (56 LOC), L1 cache locality, and immediate Math Error."),
+        ("Key Limitation", "Produces no reusable Postfix IR for repeated re-evaluation with variable bindings."),
+        ("When to Pick PF", "Formula engines, spreadsheets, or compiler AST/bytecode frontends."),
+    ], font_size=11.0)
 
-    add_card(
-        s4, Inches(6.833), Inches(1.22), Inches(6.0), Inches(3.25),
-        "Conclusion & Final Recommendation",
-        [
-            f"Both algorithms achieve 25/25 validation pass rate and Theta(n) time ({pf_50k_tot:.1f} vs {ts_50k_tot:.1f} us at N = 50,000).",
-            "Recommended Winner: Dijkstra's Two-Stack Direct Evaluator for single-shot calculator workloads.",
-            "Rationale: Identical O(n) throughput, single-pass simplicity, L1 cache locality, and O(depth) memory.",
-            "Use Approach 1 only when expressions are compiled once into RPN and re-evaluated across many bindings.",
-        ],
-        font_size=12
-    )
+    # Bottom Clickable Hyperlink Hub (6 clean clickable cards in 2x3 grid)
+    add_panel(s4, Inches(0.48), Inches(4.70), Inches(12.373), Inches(2.18),
+              "Clickable Project Deliverables Hub (GitHub: @PRINCE7021)", NAVY)
 
-    # Clickable Hyperlinks Panel
-    link_box = s4.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.5), Inches(4.65), Inches(12.333), Inches(2.22))
-    link_box.fill.solid()
-    link_box.fill.fore_color.rgb = RGBColor(0xF3, 0xF4, 0xF6)
-    link_box.line.color.rgb = RGBColor(0x11, 0x18, 0x27)
-    link_box.line.width = Pt(1.2)
-
-    tf_l = link_box.text_frame
-    tf_l.word_wrap = True
-    p_hdr = tf_l.paragraphs[0]
-    p_hdr.text = "Project Deliverables & Clickable Hyperlinks (GitHub: PRINCE7021)"
-    p_hdr.font.name = "Calibri"
-    p_hdr.font.size = Pt(14.5)
-    p_hdr.font.bold = True
-    p_hdr.font.color.rgb = RGBColor(0x11, 0x18, 0x27)
-    p_hdr.space_after = Pt(6)
-
-    links = [
-        ("GitHub Repository (Complete Code, Data, Visuals & Docs)", REPO_URL),
-        ("Analytical PDF Report (Monochrome, 5 Pages)", f"{REPO_URL}/blob/main/docs/Analytical_Report_Prince_Singh_150096725168.pdf"),
-        ("Algorithm Design Document (Pseudocode, Invariants & Proofs)", f"{REPO_URL}/blob/main/docs/Algorithm_Design_Document.md"),
-        ("C++11 Source Code & Benchmark CSVs", f"{REPO_URL}/tree/main/src"),
+    deliverables = [
+        ("GitHub Repository (Complete Project)", REPO_URL, BLUE_LIGHT, BLUE),
+        ("Analytical Report PDF (5 Pages, Mono)", f"{REPO_URL}/blob/main/docs/Analytical_Report_Prince_Singh_150096725168.pdf", EMERALD_LIGHT, EMERALD),
+        ("Algorithm Design Document (Proofs)", f"{REPO_URL}/blob/main/docs/Algorithm_Design_Document.md", BLUE_LIGHT, BLUE),
+        ("C++11 Source & Benchmark CSVs", f"{REPO_URL}/tree/main/src", EMERALD_LIGHT, EMERALD),
+        ("Individual Viva Prep Guide (Q&A)", f"{REPO_URL}/blob/main/docs/Viva_Prep_Guide.md", AMBER_LIGHT, AMBER),
+        ("Complete C++11 DSA Notes (11 Modules)", f"{REPO_URL}/blob/main/docs/DSA_Complete_Notes.md", BLUE_LIGHT, VIOLET),
     ]
-    for label, url in links:
-        p = tf_l.add_paragraph()
-        p.space_after = Pt(4)
-        r_lbl = p.add_run()
-        r_lbl.text = f"•  {label}:  "
-        r_lbl.font.name = "Calibri"
-        r_lbl.font.size = Pt(11.5)
-        r_lbl.font.bold = True
-        r_lbl.font.color.rgb = RGBColor(0x1F, 0x29, 0x37)
+    for idx, (title, url, bg_c, acc_c) in enumerate(deliverables):
+        col = idx % 3
+        row = idx // 3
+        bx = Inches(0.70 + col * 4.02)
+        by = Inches(5.26 + row * 0.76)
+        bw = Inches(3.84)
+        bh = Inches(0.64)
+        btn = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, bx, by, bw, bh)
+        btn.fill.solid()
+        btn.fill.fore_color.rgb = bg_c
+        btn.line.color.rgb = acc_c
+        btn.line.width = Pt(1.2)
+        tf = btn.text_frame
+        tf.word_wrap = True
+        tf.margin_left = tf.margin_right = Inches(0.10)
+        tf.margin_top = tf.margin_bottom = Inches(0.04)
+        p1 = tf.paragraphs[0]
+        r1 = p1.add_run()
+        r1.text = title
+        r1.font.name = "Calibri"
+        r1.font.size = Pt(11)
+        r1.font.bold = True
+        r1.font.color.rgb = NAVY
+        r1.hyperlink.address = url
 
-        r_url = p.add_run()
-        r_url.text = url
-        r_url.font.name = "Calibri"
-        r_url.font.size = Pt(11)
-        r_url.font.underline = True
-        r_url.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
-        r_url.hyperlink.address = url
+        p2 = tf.add_paragraph()
+        r2 = p2.add_run()
+        r2.text = "Open on GitHub ->"
+        r2.font.name = "Calibri"
+        r2.font.size = Pt(9.5)
+        r2.font.underline = True
+        r2.font.color.rgb = acc_c
+        r2.hyperlink.address = url
 
     add_footer(s4, 4)
 
