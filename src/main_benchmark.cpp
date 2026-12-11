@@ -24,16 +24,19 @@ std::string genExpr(std::size_t target, std::mt19937& rng, std::size_t& actual) 
 }                                                        // genExpr function band
 double avg(const std::vector<double>& v) { double s = 0; for (double x : v) s += x; return s / v.size(); } // Vector values ka mean nikaalo
 double sd(const std::vector<double>& v, double m) { double s = 0; for (double x : v) s += (x - m) * (x - m); return std::sqrt(s / v.size()); } // Population standard deviation calculate karo
+bool evalOne(const std::string& e) {                     // Ek expression dono approaches se solve aur print karo
+    try { calc::EvalMetrics m1, m2; m1.want_rpn = true; double v1 = calc::evaluateInfixPostfix(e, m1), v2 = calc::evaluateTwoStack(e, m2); std::cout << "Postfix RPN : " << m1.rpn << "\nPostfix Ans : " << v1 << " (" << m1.total_time_us << " us)\nTwoStk Ans  : " << v2 << " (" << m2.total_time_us << " us)\n"; return true; } // Postfix RPN aur dono calculated answers print karo
+    catch (const std::exception& err) { std::cout << "Error: " << err.what() << "\n"; return false; } // Div-by-zero ya syntax error safely dikhao
+}                                                        // evalOne helper yahan band
 }                                                        // Anonymous namespace yahan band
 
-int main(int argc, char* argv[]) {                       // Program entry point (CLI ya benchmark)
-    if (argc == 3 && std::string(argv[1]) == "--eval") { // Custom expression CLI mode check karo
-        try {                                            // Valid evaluation block shuru
-            calc::EvalMetrics m1, m2;                    // Dono approaches ke metrics structs
-            std::cout << "Postfix: " << calc::evaluateInfixPostfix(argv[2], m1) << " (" << m1.total_time_us << " us)\nTwoStk : " << calc::evaluateTwoStack(argv[2], m2) << " (" << m2.total_time_us << " us)\n"; // Dono answers aur runtime print karo
-            return 0;                                    // Success exit code 0 return karo
-        } catch (const std::exception& e) { std::cerr << e.what() << "\n"; return 1; } // Error safely print karo
-    }                                                    // CLI mode block band
+int main(int argc, char* argv[]) {                       // Program entry point (CLI, -i ya benchmark)
+    if (argc == 3 && std::string(argv[1]) == "--eval") return evalOne(argv[2]) ? 0 : 1; // Single CLI expression evaluate karo
+    if (argc == 2 && std::string(argv[1]) == "-i") {     // Interactive terminal calculator mode (-i)
+        for (std::string line; std::cout << "Enter expression (or 'exit'): " << std::flush && std::getline(std::cin, line) && line != "exit";) // Loop jab tak user 'exit' na type kare
+            evalOne(line);                               // Expression solve karo; error par loop chalta rahega
+        return 0;                                        // Interactive session cleanly exit karo
+    }                                                    // Interactive mode block band
     const Test tests[] = {                               // 25 edge-case & validation tests
         {1,"Basic Operations","12 + 8 - 4",0,16,""}, {2,"Operator Precedence","2 + 3 * 4 - 6 / 2",0,11,""}, {3,"Left Associativity","20 - 5 - 3",0,12,""}, {4,"Division Associativity","48 / 6 / 2",0,4,""}, // Cases 1-4: basics aur precedence
         {5,"Parentheses Override","(2 + 3) * (4 - 1)",0,15,""}, {6,"Nested Parentheses","((((10 + 2) * 3) - 6) / (2 + 3))",0,6,""}, {7,"Floating-Point & Multi","125.5 + 24.5 * 2.0 - 10.25 / 0.5",0,154,""}, {8,"Floating Division","7 / 2 + 1 / 4",0,3.75,""}, // Cases 5-8: brackets aur floats

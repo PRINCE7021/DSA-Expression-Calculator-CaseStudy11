@@ -170,18 +170,20 @@ git clone https://github.com/PRINCE7021/DSA-Expression-Calculator-CaseStudy11.gi
 cd DSA-Expression-Calculator-CaseStudy11
 
 # 2. C++11 code compile karein (strict warnings ke saath)
-mkdir -p build
 g++ -std=c++11 -O2 -Wall -Wextra \
-    src/infix_postfix.cpp src/two_stack_direct.cpp src/main_benchmark.cpp \
-    -o build/benchmark
+    src/main_benchmark.cpp src/infix_postfix.cpp src/two_stack_direct.cpp \
+    -o benchmark
 
 # 3. Full 25 validation tests aur 50-run scalability benchmarks chalayein
-./build/benchmark
+./benchmark
 
-# 4. Kisi bhi custom arithmetic expression ko CLI se directly evaluate karein
-./build/benchmark --eval "((12.5 + 7.5) * 3 - 10) / 5"
+# 4. Interactive terminal calculator mode (-i) chalayein (type 'exit' to quit)
+./benchmark -i
 
-# 5. Monochrome charts aur PDF/PPTX deliverables regenerate karein (optional)
+# 5. Kisi bhi custom arithmetic expression ko CLI se directly evaluate karein
+./benchmark --eval "((12.5 + 7.5) * 3 - 10) / 5"
+
+# 6. Monochrome charts aur PDF/PPTX deliverables regenerate karein (optional)
 python3 scripts/generate_plots.py
 python3 scripts/build_deliverables.py
 ```

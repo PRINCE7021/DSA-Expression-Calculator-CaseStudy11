@@ -1,6 +1,7 @@
 #include "evaluator.hpp"                               // Tokenizer aur common helpers include karo
 #include <algorithm>                                     // std::max peak tracking ke liye
 #include <chrono>                                        // High-resolution execution timer ke liye
+#include <sstream>                                       // Optional Postfix RPN string format karne ke liye
 #include <stack>                                         // STL LIFO stack container ke liye
 
 namespace calc {                                         // Calculator namespace shuru
@@ -65,6 +66,7 @@ double evaluateInfixPostfix(const std::string& expr, EvalMetrics& m) { // Approa
     m.total_time_us = std::chrono::duration<double, std::micro>(t1 - t0).count(); // Total end-to-end microseconds save karo
     m.peak_aux_elements = peakEl;                        // Peak auxiliary elements metric store karo
     m.peak_aux_bytes = peakBytes;                        // Peak auxiliary bytes metric store karo
+    if (m.want_rpn) { std::ostringstream rs; for (const Token& t : postfix) { if (t.type == NUMBER) rs << t.value << ' '; else rs << t.op << ' '; } m.rpn = rs.str(); } // Optional Postfix RPN string save karo
     return valStack.top();                               // Final calculated result return karo
 }                                                        // evaluateInfixPostfix function band
 

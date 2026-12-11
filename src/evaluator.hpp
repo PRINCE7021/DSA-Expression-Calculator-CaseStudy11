@@ -10,7 +10,7 @@
 namespace calc {                                         // Calculator code calc namespace mein rakho
 enum TokenType { NUMBER, OPERATOR, LPAREN, RPAREN };     // Expression ke 4 token types define karo
 struct Token { TokenType type; double value; char op; std::size_t pos; }; // Har token ka type, value, op aur index
-struct EvalMetrics { double total_time_us = 0, algo_time_us = 0; std::size_t peak_aux_elements = 0, peak_aux_bytes = 0; }; // Timing aur peak memory metrics struct
+struct EvalMetrics { double total_time_us = 0, algo_time_us = 0; std::size_t peak_aux_elements = 0, peak_aux_bytes = 0; bool want_rpn = false; std::string rpn; }; // Timing, memory aur optional RPN metrics struct
 
 inline int precedence(char op) {                         // Operator priority return karne wala function
     if (op == '*' || op == '/') return 2;                // * aur / ko high priority (2)
