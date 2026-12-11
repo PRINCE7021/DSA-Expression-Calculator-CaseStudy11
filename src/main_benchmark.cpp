@@ -33,8 +33,12 @@ bool evalOne(const std::string& e) {                     // Ek expression dono a
 int main(int argc, char* argv[]) {                       // Program entry point (CLI, -i ya benchmark)
     if (argc == 3 && std::string(argv[1]) == "--eval") return evalOne(argv[2]) ? 0 : 1; // Single CLI expression evaluate karo
     if (argc == 2 && std::string(argv[1]) == "-i") {     // Interactive terminal calculator mode (-i)
-        for (std::string line; std::cout << "Enter expression (or 'exit'): " << std::flush && std::getline(std::cin, line) && line != "exit";) // Loop jab tak user 'exit' na type kare
+        for (std::string line; std::cout << "Enter expression (or 'exit'): " << std::flush && std::getline(std::cin, line);) { // User input line-by-line padho
+            std::size_t a = line.find_first_not_of(" \t\r\n"), b = line.find_last_not_of(" \t\r\n"); // Leading aur trailing whitespace range dhoondo
+            line = (a == std::string::npos) ? "" : line.substr(a, b - a + 1); // Whitespace trim karke clean string banao
+            if (line == "exit" || line == "quit") break; // 'exit' ya 'quit' par loop turant band karo
             evalOne(line);                               // Expression solve karo; error par loop chalta rahega
+        }                                                // Interactive loop band
         return 0;                                        // Interactive session cleanly exit karo
     }                                                    // Interactive mode block band
     const Test tests[] = {                               // 25 edge-case & validation tests
