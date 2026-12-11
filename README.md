@@ -212,18 +212,18 @@ All experiments below were compiled with `g++ -std=c++11 -O2 -Wall -Wextra` and 
 
 | Input Size (`N` Tokens) | Approach 1 Runtime (Total `us`) | Approach 2 Runtime (Total `us`) | Approach 1 Core Algo (`us`) | Approach 2 Core Algo (`us`) | Approach 1 Peak Memory | Approach 2 Peak Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **100** | 5.50 (±1.17) | 5.25 (±1.14) | 2.48 | 2.31 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
-| **500** | 16.14 (±6.67) | 15.41 (±6.39) | 7.73 | 7.04 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
-| **1,000** | 34.16 (±8.70) | 34.07 (±8.60) | 16.14 | 16.00 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
-| **5,000** | 127.24 (±24.11) | 123.99 (±21.91) | 59.03 | 56.60 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
-| **10,000** | 192.32 (±15.73) | 186.99 (±12.99) | 88.87 | 84.78 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
-| **50,000** | **846.71 (±32.03)** | **827.21 (±23.79)** | **400.01** | **378.22** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
+| **100** | 6.15 (±2.18) | 6.24 (±2.29) | 2.48 | 2.53 | 86.0 elems (2,617.1 B) | 15.0 elems (59.0 B) |
+| **500** | 22.74 (±4.21) | 21.81 (±1.71) | 9.83 | 9.27 | 404.2 elems (12,727.8 B) | 22.8 elems (86.6 B) |
+| **1,000** | 45.16 (±9.07) | 43.38 (±6.37) | 19.89 | 19.40 | 800.8 elems (25,400.5 B) | 24.5 elems (93.1 B) |
+| **5,000** | 147.70 (±28.77) | 142.27 (±23.09) | 67.13 | 63.44 | 3,963.2 elems (126,561.0 B) | 27.8 elems (107.6 B) |
+| **10,000** | 196.85 (±19.99) | 191.26 (±17.92) | 90.79 | 86.20 | 7,914.8 elems (253,003.0 B) | 28.8 elems (112.5 B) |
+| **50,000** | **850.54 (±22.52)** | **832.12 (±20.62)** | **397.00** | **374.62** | **39,520.8 elems (1,264,373.9 B)** | **30.5 elems (119.7 B)** |
 
 ### 6.3 Analytical Graphs & Interpretation
 
 ![Runtime Scalability Comparison](visuals/runtime_comparison.png)
 
-- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **846.71 us** vs. **827.21 us** at `N = 50,000`). Excluding the shared lexical scanner (~53–54% of total runtime), core stack evaluation takes **400.01 us** (Approach 1) vs. **378.22 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running faster by avoiding the second pass.
+- **Linear $O(n)$ Runtime Scaling:** Both approaches track cleanly along a linear slope (~0.017 us/token end-to-end; **850.54 us** vs. **832.12 us** at `N = 50,000`). Excluding the shared lexical scanner (~53–55% of total runtime), core stack evaluation takes **397.00 us** (Approach 1) vs. **374.62 us** (Approach 2), confirming aggregate $\Theta(n)$ work with Approach 2 running faster by avoiding the second pass.
 
 ![Peak Auxiliary Memory Comparison](visuals/memory_comparison.png)
 

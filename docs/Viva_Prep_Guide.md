@@ -6,7 +6,7 @@
 ---
 
 ## 1. 60-Second Elevator Pitch (Viva Opening)
-> *"Sir/Ma'am, in Case Study No. 11, we built an arithmetic expression calculator in C++11 completely from scratch—supporting `+`, `-`, `*`, `/`, decimals, nested parentheses, and arbitrary whitespace—without any built-in `eval()`. We compared **Approach 1 (Shunting Yard Infix-to-Postfix + Postfix Evaluation)** against **Approach 2 (Dijkstra's Two-Stack Direct Evaluator)**. Both achieve 25/25 validation pass rate and $\Theta(n)$ linear runtime (**846.71 us** vs. **827.21 us** at 50,000 tokens), while **Approach 2 is our recommended winner** because it runs faster in core evaluation (**378.22 vs. 400.01 us**) and reduces peak auxiliary memory by **1,296×** (**30.5 vs. 39,520.8 elements**)."*
+> *"Sir/Ma'am, in Case Study No. 11, we built an arithmetic expression calculator in C++11 completely from scratch—supporting `+`, `-`, `*`, `/`, decimals, nested parentheses, and arbitrary whitespace—without any built-in `eval()`. We compared **Approach 1 (Shunting Yard Infix-to-Postfix + Postfix Evaluation)** against **Approach 2 (Dijkstra's Two-Stack Direct Evaluator)**. Both achieve 25/25 validation pass rate and $\Theta(n)$ linear runtime (**850.54 us** vs. **832.12 us** at 50,000 tokens), while **Approach 2 is our recommended winner** because it runs faster in core evaluation (**374.62 vs. 397.00 us**) and reduces peak auxiliary memory by **1,296×** (**30.5 vs. 39,520.8 elements**)."*
 
 ---
 
